@@ -16,3 +16,6 @@ data/eda_out/*
 
 # 로그
 *.log
+# 모델 원본 코드(각자 clone)와 학습 결과
+*/upstream/
+*/runs/
