@@ -7,6 +7,8 @@ CSV는 모두 `utf-8-sig`(BOM)로 저장되어 있습니다. pandas로 읽을 �
 ```
 biteAssembly/
 ├─ README.md                         이 문서
+├─ requirements.txt                  numpy, lz4
+├─ meditmesh/                        meditMesh 읽기 (2장)
 ├─ align/                            정리에 쓴 코드 (7장)
 │  └─ cache_all/seg/                 치아 분할 결과 (5장, git 제외)
 ├─ data/
@@ -28,22 +30,25 @@ biteAssembly/
 
 ## 2. 메쉬 읽기
 
-meditmesh 환경(`/home/hbcho/miniconda3/envs/meditmesh`)의 `mesh_decoder` 패키지가 필요합니다.
-(`align/decode_sample.py`의 `load_mesh`와 같은 코드)
+레포의 `meditmesh/` 패키지로 읽습니다. 필요한 패키지는 `numpy`, `lz4`뿐입니다(`pip install -r requirements.txt`).
+레포 루트를 `sys.path`에 넣거나 레포 루트에서 실행하세요.
 
 ```python
-import numpy as np
-from mesh_decoder import medit_mesh
+from meditmesh import load_mesh, load_set
 
-def load_mesh(path):
-    e = medit_mesh.read_triangle_mesh_entities(open(path, 'rb').read())[0]
-    v = np.asarray(e['vertices'], np.float64).reshape(-1, 3)
-    M = np.asarray(e['xform'], np.float64).reshape(4, 4)
-    v = v @ M[:3, :3].T + M[:3, 3]          # xform을 반드시 적용 (적용 후 좌표 = GT 교합 상태)
-    f = np.asarray(e['faces'], np.int64).reshape(-1, 3)
-    return v, f
+v, f = load_mesh(path)                     # v (N,3) float64 mm, f (M,3) int64. xform 적용 = GT 교합 상태
+v, f, M = load_mesh(path, apply_xform=False, return_xform=True)   # 파일 원래 좌표와 4x4 xform
+
+s = load_set('set_0001_case132878714')     # {'upper': (v, f), 'lower': (v, f), 'occlusion': (v, f)}
+s = load_set(name, jaws=('upper', 'lower'), data_root='/data1/.../MED-95-202611-20005828')
 ```
 
+- `load_set`의 기본 경로는 레포 안의 `data/Scan for Labs Scan data/MED-95-202611-20005828/`와 `data/eda_out/clean_all/training_sets.csv`입니다.
+  제외 세트 이름을 넣으면 `KeyError`가 납니다.
+- 디코더(`meditmesh/_decoder/`)는 `medit-platform/python-mesh-decoder`(커밋 40f43a0)를 복사한 것입니다.
+  원본과 결과가 같음을 확인했습니다(8세트 × 3파일, 정점·면·xform 완전 일치).
+  이 데이터에는 텍스처·정점 색이 없어서 `jpeg4py`는 필요 없습니다.
+- `align/` 아래 기존 스크립트는 원본 `mesh_decoder` 패키지(PC의 meditmesh 환경)를 그대로 씁니다.
 - 파일 경로는 `training_sets.csv`의 `upper_file`, `lower_file`, `occlusion_file` 열을 **그대로** 쓰세요.
   상하악이 바뀐 1세트(set_1338)도 이 열에 이미 올바른 파일이 들어 있습니다.
 - 단위는 mm입니다.
@@ -167,3 +172,29 @@ keep = cut_mask(v, row, 'upper')                # 정점별 남김 여부 (bool)
 | run_base_cut_all.py | 전체 세트 청크 드라이버 (`--params-only`로 컷 숫자만 재계산) |
 | bite_tooth_pen.py | 치아끼리 파고듦 측정 |
 | build_qc_html.py | 점검용 HTML 뷰어 (재실행하려면 디코딩 캐시를 다시 만들어야 함. 2026-12-15에 캐시 삭제) |
+
+## 8. 학습 서버 환경
+세 서버 모두 conda 환경 `bite`를 같은 구성으로 만들고 GPU 연산을 확인했습니다(2026-12-15).
+Python 3.10, torch 2.14.1+cu126, numpy, lz4, pandas, scipy, tqdm.
+
+| 서버 | GPU | 환경 위치 | 레포·데이터 |
+|---|---|---|---|
+| 10.100.16.160 | TITAN RTX 24GB | `~/miniconda3/envs/bite` | `/data1/hbcho/biteAssembly` |
+| 10.100.16.46 | RTX 4090 24GB | `~/miniconda3/envs/bite` | `/data1/hbcho/biteAssembly` |
+| 10.100.16.47 | RTX 3090 24GB | `/data1/hbcho/envs/bite` (`~/miniconda3/envs/bite`는 링크. 홈 디스크 여유 부족) | `/data1/hbcho/biteAssembly` |
+
+```bash
+conda activate bite
+cd /data1/hbcho/biteAssembly && git pull
+python -c "from meditmesh import load_set; print(load_set('set_0001_case132878714')['upper'][0].shape)"
+```
+
+새 서버에 같은 환경을 만들 때:
+```bash
+conda create -y -n bite python=3.10
+conda activate bite
+pip install torch --index-url https://download.pytorch.org/whl/cu126
+pip install -r requirements.txt pandas scipy tqdm
+```
+- 원본 데이터는 `data/Scan for Labs Scan data/` 아래에 풀어 두면 `load_set`의 기본 경로가 그대로 맞습니다.
+  zip의 최상위 폴더가 `MED-95-202611-20005828/`이므로 `data/Scan for Labs Scan data/` 안에서 `unzip` 하세요.

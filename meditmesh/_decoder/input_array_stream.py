@@ -2,7 +2,6 @@ import struct
 from typing import Union, List, Optional
 import numpy as np
 
-import jpeg4py as jpeg
 import lz4.block as lz4
 
 from .type import ArrayType, type_bytes, Image
@@ -179,6 +178,7 @@ class InputArrayStream:
 
     def read_jpeg(self) -> Image:
         buffer = self.read_vector_legacy(ArrayType.Uint8Array, 1)
+        import jpeg4py as jpeg  # [biteAssembly] 텍스처가 있을 때만 필요하도록 지연 import
         image = jpeg.JPEG(bytes(buffer))
         image_data = image.decode(pixfmt=jpeg.TJPF_RGB)
         width = image.width
