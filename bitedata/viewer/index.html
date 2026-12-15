@@ -1,0 +1,172 @@
+<!doctype html><html><head><meta charset="utf-8"><title>bite 전처리 점 뷰어</title>
+<style>
+html,body{margin:0;height:100%;font-family:sans-serif;background:#1b1d21;color:#ddd;overflow:hidden}
+#c{position:absolute;left:330px;right:0;top:0;bottom:0}
+#p{position:absolute;left:0;top:0;bottom:0;width:330px;background:#25282e;padding:8px 10px;box-sizing:border-box;display:flex;flex-direction:column;font-size:13px;overflow:auto}
+#list{flex:1;min-height:140px;overflow:auto;background:#1f2227;margin:4px 0;border:1px solid #333}
+#list div{padding:2px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#list div:hover{background:#333a44}#list div.on{background:#3d5a80;color:#fff}
+#list .pen{color:#f0a05a}#list .flip{color:#c9a0f0}
+select,input[type=text],input[type=number]{margin:2px 0;font-size:12px;box-sizing:border-box}
+.row{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:2px 0}.row select{flex:1}
+button{margin:2px 2px 2px 0;padding:2px 6px;font-size:12px}h3{margin:6px 0 2px;font-size:13px;color:#fff}
+.m{color:#9ab;font-size:12px;line-height:1.45}
+#info{background:#1f2227;padding:5px;border:1px solid #333;max-height:150px;overflow:auto}
+#msg{position:absolute;left:350px;top:10px;color:#ffd166;font-size:14px}
+#legend{position:absolute;right:10px;top:10px;font-size:12px;background:#25282ecc;padding:6px 8px;border-radius:4px}
+.box{border:1px solid #3a3f47;padding:4px 6px;margin:3px 0;border-radius:3px}
+label{cursor:pointer}
+</style></head><body>
+<div id="p">
+  <h3>세트</h3>
+  <div class="row"><select id="f_split"><option value="">분할: 전체</option><option>train</option><option>val</option><option>test</option></select>
+    <select id="f_flag"><option value="">표시: 전체</option><option value="pen">미결정 후보(29)</option><option value="flip">방향 뒤집힘</option><option value="A13">컷 A13</option><option value="NONE">컷 NONE</option></select></div>
+  <div class="row"><select id="f_sort"><option value="name">이름순</option><option value="upper_keep">상악 컷 후 남은 비율 낮은 순</option><option value="lower_keep">하악 컷 후 남은 비율 낮은 순</option></select></div>
+  <input type="text" id="q" placeholder="세트 이름 검색 (예: set_4213)">
+  <div class="m" id="cnt"></div>
+  <div id="list"></div>
+  <div id="info" class="m">세트를 고르세요</div>
+
+  <h3>보기</h3>
+  <div class="row"><label><input type="radio" name="mode" value="gt" checked> GT 좌표</label>
+    <label><input type="radio" name="mode" value="input"> 모델 입력</label></div>
+  <div class="box">
+    <div class="row">버전 <label><input type="radio" name="ver" value="full" checked> 원본</label><label><input type="radio" name="ver" value="cut"> base 컷</label></div>
+    <div id="gt_opts"><label><input type="checkbox" id="o_removed" checked> 잘려 나간 점 회색으로 (컷 버전)</label></div>
+    <div id="in_opts" style="display:none">
+      <div class="row">seed <input type="number" id="o_seed" value="0" style="width:52px">
+        점 <select id="o_n"><option>1024</option><option>2048</option><option>4096</option></select>
+        회전 <select id="o_rot"><option value="so3">so3</option><option value="small">small(±15°)</option><option value="none">none</option></select></div>
+      <label><input type="checkbox" id="o_gt"> 정답 적용 (상악을 정답 자세로)</label><br>
+      <label><input type="checkbox" id="o_side" checked> 나란히 놓기</label><br>
+      <label><input type="checkbox" id="o_sel"> 모델이 받는 점만 (n개)</label>
+    </div>
+  </div>
+  <div class="row"><label><input type="checkbox" id="o_upper" checked> <span style="color:#6fa8f0">상악</span></label>
+    <label><input type="checkbox" id="o_lower" checked> <span style="color:#f07c7c">하악</span></label>
+    <label><input type="checkbox" id="o_normal"> 법선</label>
+    <label><input type="checkbox" id="o_mesh"> 원본 메쉬</label></div>
+  <div class="row">점 크기 <input type="range" id="o_size" min="0.05" max="1.5" step="0.05" value="0.35" style="flex:1"></div>
+  <div class="row">메쉬 투명도 <input type="range" id="o_op" min="0.1" max="1" step="0.05" value="0.35" style="flex:1"></div>
+  <div><button onclick="view('iso')">비스듬히</button><button onclick="view('fr')">정면</button><button onclick="view('oc')">교합면</button><button onclick="view('sd')">측면</button><button onclick="fit()">맞춤</button></div>
+  <div class="m">드래그 회전 · 휠 확대 · 우클릭 드래그 이동 · ← → 이전/다음 세트</div>
+</div>
+<div id="c"></div><div id="msg"></div><div id="legend" class="m"></div>
+<script src="three.min.js"></script><script src="OrbitControls.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const COL={upper:0x4f8fe0,lower:0xe06060,removed:0x8a8a8a,normal:0xe8d36a,mupper:0x9cc4f5,mlower:0xf5a3a3};
+const el=$('c'),msg=$('msg');
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(devicePixelRatio);el.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x1b1d21);
+const cam=new THREE.PerspectiveCamera(40,1,0.5,4000);const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;
+S.add(new THREE.HemisphereLight(0xffffff,0x444455,0.6));const dl=new THREE.DirectionalLight(0xffffff,0.7);S.add(dl);
+const grp=new THREE.Group();S.add(grp);
+let center=new THREE.Vector3(),size=80,ALL=[],SHOW=[],cur=-1,token=0,DATA=null;
+function resize(){const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
+function view(t){const d=size*1.7,P={oc:[0,1,0.001],fr:[0,0.15,1],sd:[1,0.15,0],iso:[0.7,0.6,1]}[t];
+  cam.position.copy(new THREE.Vector3(...P).normalize().multiplyScalar(d).add(center));cam.up.set(0,t=='oc'?0:1,t=='oc'?-1:0);
+  ctl.target.copy(center);cam.near=size/200;cam.far=size*30;cam.updateProjectionMatrix();ctl.update()}
+function fit(){const b=new THREE.Box3();grp.traverse(o=>{if(o.isPoints&&o.visible){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);b.union(bb)}});
+  if(b.isEmpty())return;b.getCenter(center);const s=new THREE.Vector3();b.getSize(s);size=Math.max(s.x,s.y,s.z,1);view('iso')}
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+const ver=()=>document.querySelector('input[name=ver]:checked').value;
+
+function parse(buf){const n=new Uint32Array(buf,0,1)[0];const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));
+  const A={};for(const [k,a] of Object.entries(meta.arrays))A[k]=new Float32Array(buf,4+n+a.offset,a.n);return {meta,A}}
+function pts(arr,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(arr,3));
+  return new THREE.Points(g,new THREE.PointsMaterial({color,size:+$('o_size').value,sizeAttenuation:true}))}
+function normals(p,n,len){const k=Math.floor(p.length/3),step=2,out=new Float32Array(Math.ceil(k/step)*6);let o=0;
+  for(let i=0;i<k;i+=step){for(let d=0;d<3;d++){out[o+d]=p[3*i+d];out[o+3+d]=p[3*i+d]+n[3*i+d]*len}o+=6}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(out,3));
+  return new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:COL.normal,transparent:true,opacity:0.6}))}
+function clear(){while(grp.children.length){const c=grp.children[0];grp.remove(c);c.traverse(o=>{if(o.userData.keep)return;if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}}
+
+const meshCache={};
+async function meshObj(set,jaw,M){const key=set+'|'+jaw;if(!meshCache[key]){for(const k in meshCache)if(!k.startsWith(set+'|')){meshCache[k].dispose();delete meshCache[k]}
+  msg.textContent='원본 메쉬 불러오는 중…';
+  const b=await fetch(`/api/mesh?set=${encodeURIComponent(set)}&jaw=${jaw}`).then(r=>{if(!r.ok)throw new Error('mesh '+r.status);return r.arrayBuffer()});
+  const h=new Uint32Array(b,0,2),g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b,8,h[0]*3),3));g.setIndex(new THREE.BufferAttribute(new Uint32Array(b,8+h[0]*12,h[1]*3),1));g.computeVertexNormals();
+  meshCache[key]=g;msg.textContent=''}
+  const me=new THREE.Mesh(meshCache[key],new THREE.MeshPhongMaterial({color:jaw=='upper'?COL.mupper:COL.mlower,side:THREE.DoubleSide,transparent:true,opacity:+$('o_op').value,depthWrite:false,shininess:20}));
+  me.userData.keep=true;  // 지오메트리는 캐시에 남김
+  if(M){me.matrixAutoUpdate=false;me.matrix.set(...M)}return me}
+
+async function build(refit){
+  if(!DATA)return;const {meta,A}=DATA;clear();const my=token;
+  const show={upper:$('o_upper').checked,lower:$('o_lower').checked},nrm=$('o_normal').checked,len=meta.mode=='gt'?0.8:0.8;
+  const gU=new THREE.Group(),gL=new THREE.Group();grp.add(gU,gL);let leg=[];
+  if(meta.mode=='gt'){
+    const v=ver();
+    for(const j of ['upper','lower']){if(!show[j])continue;const g=j=='upper'?gU:gL;
+      g.add(pts(A[`${j}_${v}_p`],COL[j]));if(nrm)g.add(normals(A[`${j}_${v}_p`],A[`${j}_${v}_n`],len));
+      if(v=='cut'&&$('o_removed').checked&&A[`${j}_removed_p`].length)g.add(pts(A[`${j}_removed_p`],COL.removed))}
+    leg.push(`GT 좌표 (mm) · ${v=='cut'?'base 컷':'원본'} 점 8,192개/턱`);if(v=='cut'&&$('o_removed').checked)leg.push('회색: 원본 점 중 컷 규칙으로 잘려 나가는 점');
+  }else{
+    const gt=$('o_gt').checked,sel=$('o_sel').checked;
+    if(show.lower){gL.add(pts(sel?A.lower_sel_p:A.lower_p,COL.lower));if(nrm&&!sel)gL.add(normals(A.lower_p,A.lower_n,len))}
+    if(show.upper){const p=gt?(sel?A.upper_sel_gt_p:A.upper_gt_p):(sel?A.upper_sel_p:A.upper_p);gU.add(pts(p,COL.upper));
+      if(nrm&&!sel)gU.add(normals(gt?A.upper_gt_p:A.upper_p,gt?A.upper_gt_n:A.upper_n,len))}
+    if(!gt&&$('o_side').checked){const b=new THREE.Box3().setFromArray(A.lower_p),s=new THREE.Vector3();b.getSize(s);gU.position.x=s.x+15}
+    leg.push(`모델 입력 (입력 좌표 × ${meta.scale} = mm) · seed ${meta.seed} · ${meta.ver=='cut'?'base 컷':'원본'} · 회전 ${meta.rot}`);
+    leg.push(`정답 변환: 회전 ${meta.rot_deg.toFixed(1)}°, 이동 ${meta.trans_mm.toFixed(1)}mm`);
+    leg.push(sel?`모델이 받는 점 ${meta.n}개/턱`:`저장된 점 8,192개/턱 (같은 자세)`);if(gt)leg.push('상악: 정답 변환 적용 → 하악과 맞물려야 함');
+  }
+  if($('o_mesh').checked){const s=SHOW[cur].set;
+    try{for(const j of ['upper','lower']){if(!show[j])continue;
+      const M=meta.mode=='gt'?null:(j=='lower'?meta.M_lower:($('o_gt').checked?meta.M_upper_gt:meta.M_upper));
+      const me=await meshObj(s,j,M);if(my!=token)return;(j=='upper'?gU:gL).add(me)}}
+    catch(e){msg.textContent='메쉬 오류: '+e.message}
+    leg.push('반투명 면: 원본 메쉬 (같은 변환 적용)')}
+  if(nrm)leg.push('노란 선: 법선 (점 2개 중 1개, 길이 0.8mm)');
+  $('legend').innerHTML=leg.join('<br>');
+  if(refit)fit()}
+
+async function load(i,refit=true){
+  cur=i;const s=SHOW[i];if(!s)return;const my=++token;
+  document.querySelectorAll('#list div').forEach((d,j)=>d.classList.toggle('on',j==i));
+  const row=document.querySelectorAll('#list div')[i];if(row)row.scrollIntoView({block:'nearest'});
+  let h=`<b>${s.set}</b> · ${s.split}`+(s.pen?' · <span style="color:#f0a05a">미결정 후보</span>':'')+(s.flip?' · <span style="color:#c9a0f0">방향 뒤집힘</span>':'')+'<br>';
+  for(const j of ['upper','lower'])h+=`${j=='upper'?'상악':'하악'}: 정점 ${s[j+'_nv']??'-'} · 컷 ${s[j+'_method']} · 남은 비율 ${s[j+'_keep']!=null?s[j+'_keep'].toFixed(3):'-'}<br>`;
+  if(!s.has)h+='<span style="color:#ff6b6b">점 파일 없음</span>';
+  $('info').innerHTML=h;
+  if(!s.has){clear();DATA=null;return}
+  msg.textContent='불러오는 중…';
+  const q=mode()=='gt'?'mode=gt':`mode=input&ver=${ver()}&seed=${+$('o_seed').value||0}&n=${$('o_n').value}&rot=${$('o_rot').value}`;
+  try{const b=await fetch(`/api/points?set=${encodeURIComponent(s.set)}&${q}`).then(r=>{if(!r.ok)return r.text().then(t=>{throw new Error(r.status+' '+t)});return r.arrayBuffer()});
+    if(my!=token)return;DATA=parse(b);msg.textContent='';await build(refit)}
+  catch(e){if(my==token)msg.textContent='오류: '+e.message}}
+
+function refresh(){
+  const sp=$('f_split').value,fl=$('f_flag').value,so=$('f_sort').value,q=$('q').value.trim();
+  SHOW=ALL.filter(s=>(!sp||s.split==sp)&&(!q||s.set.includes(q))&&(!fl||(fl=='pen'?s.pen:fl=='flip'?s.flip:(s.upper_method==fl||s.lower_method==fl))));
+  if(so!='name')SHOW=[...SHOW].sort((a,b)=>(a[so]??9)-(b[so]??9));
+  const L=$('list');L.innerHTML='';const fr=document.createDocumentFragment();
+  SHOW.forEach((s,i)=>{const d=document.createElement('div');
+    d.textContent=`${s.set}  [${s.split}]`+(so!='name'&&s[so]!=null?`  ${s[so].toFixed(3)}`:'');
+    if(s.pen)d.className='pen';else if(s.flip)d.className='flip';d.onclick=()=>load(i);fr.appendChild(d)});
+  L.appendChild(fr);$('cnt').textContent=`${SHOW.length} / ${ALL.length} 세트 (주황 = 미결정 후보, 보라 = 방향 뒤집힘)`;
+  if(SHOW.length)load(0)}
+['f_split','f_flag','f_sort'].forEach(id=>$(id).onchange=refresh);$('q').oninput=refresh;
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{$('gt_opts').style.display=mode()=='gt'?'':'none';$('in_opts').style.display=mode()=='gt'?'none':'';load(cur)});
+document.querySelectorAll('input[name=ver]').forEach(r=>r.onchange=()=>mode()=='gt'?build(false):load(cur,false));
+['o_seed','o_n','o_rot'].forEach(id=>$(id).onchange=()=>load(cur,false));
+['o_removed','o_upper','o_lower','o_normal','o_mesh','o_sel'].forEach(id=>$(id).onchange=()=>build(false));
+['o_gt','o_side'].forEach(id=>$(id).onchange=()=>build(true));
+$('o_size').oninput=()=>grp.traverse(o=>{if(o.isPoints)o.material.size=+$('o_size').value});
+$('o_op').oninput=()=>grp.traverse(o=>{if(o.isMesh)o.material.opacity=+$('o_op').value});
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'&&e.target.type!='checkbox'&&e.target.type!='radio')return;
+  if(e.key=='ArrowRight'&&cur<SHOW.length-1)load(cur+1);if(e.key=='ArrowLeft'&&cur>0)load(cur-1)});
+(function a(){requestAnimationFrame(a);dl.position.copy(cam.position);ctl.update();R.render(S,cam)})();
+resize();
+// 주소 뒤 #으로 처음 화면 지정 (예: #set=set_0218&mode=input&ver=cut&gt=1&mesh=1&normal=1&seed=0&n=1024)
+function applyHash(){const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('mode'))document.querySelector(`input[name=mode][value=${h.get('mode')}]`).checked=true;
+  if(h.get('ver'))document.querySelector(`input[name=ver][value=${h.get('ver')}]`).checked=true;
+  for(const k of ['gt','side','sel','mesh','normal','removed','upper','lower'])if(h.has(k))$('o_'+k).checked=h.get(k)=='1';
+  for(const k of ['seed','n','rot','split'])if(h.has(k))$(k=='split'?'f_split':'o_'+k).value=h.get(k);
+  $('gt_opts').style.display=mode()=='gt'?'':'none';$('in_opts').style.display=mode()=='gt'?'none':'';
+  if(h.get('set'))$('q').value=h.get('set')}
+fetch('/api/sets').then(r=>r.json()).then(d=>{ALL=d;applyHash();refresh()});
+</script></body></html>

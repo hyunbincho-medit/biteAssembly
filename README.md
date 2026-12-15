@@ -9,10 +9,12 @@ biteAssembly/
 ├─ README.md                         이 문서
 ├─ requirements.txt                  numpy, lz4
 ├─ meditmesh/                        meditMesh 읽기 (2장)
+├─ bitedata/                         모델 공통 데이터: 점 추출, 분할, 입력 자세, 평가 지표, 3D 뷰어 (10장)
 ├─ align/                            정리에 쓴 코드 (8장)
 │  └─ cache_all/seg/                 치아 분할 결과 (6장, git 제외)
 ├─ data/
 │  ├─ Scan for Labs Scan data/       원본 스캔 (git 제외)
+│  ├─ points/v1/                     미리 뽑은 점·법선 (10장, git 제외)
 │  └─ eda_out/clean_all/             학습 기준 CSV (3장)
 └─ docs/                             학습에 필요 없는 자료: 백업, 검토 이미지, 뷰어, 원본 zip (git 제외)
 ```
@@ -228,3 +230,34 @@ pip install -r requirements.txt pandas scipy tqdm
 ```
 - 원본 데이터는 `data/Scan for Labs Scan data/` 아래에 풀어 두면 `load_set`의 기본 경로가 그대로 맞습니다.
   zip의 최상위 폴더가 `MED-95-202611-20005828/`이므로 `data/Scan for Labs Scan data/` 안에서 `unzip` 하세요.
+
+## 10. 모델 공통 데이터 (`bitedata/`)
+모델끼리 공정하게 비교하려고 데이터·분할·입력 자세·평가를 한곳에 모았습니다. 모델 폴더(예: `BiTr/`)는 이것을 불러 쓰기만 합니다.
+
+| 모듈 | 역할 |
+|---|---|
+| `extract_points.py` | 세트마다 턱별로 메쉬 표면 점·법선 8,192개를 원본·base 컷 두 버전으로 뽑아 `data/points/v1/{set}.npz`에 저장 |
+| `make_split.py` | 세트 단위 학습/검증/테스트 80/10/10 (seed 2026). 미결정 29세트는 테스트에서 뺌 → `splits/split_v1.csv` (git 추적) |
+| `poses.py` | 입력 만들기: 턱마다 중심 빼기 → 독립 무작위 회전·이동 → 50mm로 나누기. 정답 `T_gt = N_ref · N_src⁻¹` (4장, 7장) |
+| `metrics.py` | 회전 오차(°), 이동 오차(mm), 상악 점 RMSE(mm), 근사 교합 지표(접촉·파고듦) |
+| `viewer.py`, `viewer/` | 전처리한 점을 보는 3D 뷰어 |
+
+약속: 기준 턱(ref) = 하악, 움직일 턱(src) = 상악. 검증·테스트 입력 자세는 `pose_rng(세트 이름, seed)`로 고정되어 모든 모델이 같은 입력을 받습니다.
+
+```bash
+cd /data1/hbcho/biteAssembly
+~/miniconda3/envs/bite/bin/python -m bitedata.extract_points --workers 16   # 처음 한 번 (약 10분, 3.2GB). 47번 서버는 완료(2026-12-15)
+```
+
+### 3D 뷰어
+```bash
+# 1) 서버 (bite 환경, 127.0.0.1에만 열림)
+~/miniconda3/envs/bite/bin/python -m bitedata.viewer --port 8765
+# 2) PC에서 터널 (VS Code Remote-SSH라면 PORTS 탭에서 8765 전달)
+ssh -N -L 8765:localhost:8765 hbcho@10.100.16.47
+# 3) 브라우저에서 http://localhost:8765
+```
+- **GT 좌표:** 원본/base 컷 점, 컷으로 잘려 나가는 점(회색), 법선, 원본 메쉬 겹쳐 보기
+- **모델 입력:** 검증·테스트와 같은 고정 자세의 입력(seed, 점 수, 회전 방식 선택). '정답 적용'을 켜면 상악이 정답 자세로 돌아가 하악과 맞물려야 합니다.
+- 필터: 분할, 미결정 후보, 방향 뒤집힘, 컷 방식. 컷 후 남은 비율 낮은 순 정렬. ← → 키로 세트 이동.
+- 주소 뒤 `#set=set_0218&mode=input&ver=cut&gt=1&mesh=1`처럼 붙이면 그 화면으로 바로 열립니다.

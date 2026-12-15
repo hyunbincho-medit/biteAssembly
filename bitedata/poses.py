@@ -64,3 +64,35 @@ def make_pair(ref_p, ref_n, src_p, src_n, rng, rot_mode='so3', max_deg=15.0, tra
         'N_ref': N_ref,
         'N_src': N_src,
     }
+
+
+def sample_pair(z, rng, num_points, cut_prob=0.5, rot_mode='so3', max_deg=15.0, trans_mm=10.0, scale=SCALE_MM):
+    """저장된 세트 npz(z)에서 입력 한 쌍을 만듭니다: 버전(cut/full) 고르기 → 턱마다 점 num_points개 고르기 → make_pair.
+
+    데이터셋·평가·뷰어가 모두 이 함수를 써서, 같은 rng(pose_rng)면 같은 입력이 나옵니다.
+    cut_prob=1.0이면 항상 cut, 0.0이면 항상 full (난수 소비 순서는 같아서 두 버전의 자세가 같음).
+    """
+    ver = 'cut' if rng.random() < cut_prob else 'full'
+    n = len(z[f'lower_{ver}_p'])
+    ir = rng.choice(n, num_points, replace=False)
+    is_ = rng.choice(n, num_points, replace=False)
+    pair = make_pair(z[f'lower_{ver}_p'][ir], z[f'lower_{ver}_n'][ir],
+                     z[f'upper_{ver}_p'][is_], z[f'upper_{ver}_n'][is_], rng,
+                     rot_mode=rot_mode, max_deg=max_deg, trans_mm=trans_mm, scale=scale)
+    pair['ver'] = ver
+    pair['cut'] = ver == 'cut'
+    return pair
+
+
+def stored_in_pose(z, pair, scale=SCALE_MM):
+    """pair와 같은 입력 자세로 저장된 점 전체(8,192개)를 옮깁니다. 평가 지표와 뷰어에 씁니다."""
+    ver = pair['ver']
+    R_ref = pair['N_ref'][:3, :3] * scale
+    R_src = pair['N_src'][:3, :3] * scale
+    return {
+        'ref_points': apply(pair['N_ref'], z[f'lower_{ver}_p']),
+        'ref_normals': np.asarray(z[f'lower_{ver}_n'], np.float64) @ R_ref.T,
+        'src_points': apply(pair['N_src'], z[f'upper_{ver}_p']),
+        'src_normals': np.asarray(z[f'upper_{ver}_n'], np.float64) @ R_src.T,
+        'transform': pair['transform'],
+    }
