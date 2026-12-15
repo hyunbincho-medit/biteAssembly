@@ -7,7 +7,9 @@
 - BiTr 인자(upstream/args.py)는 그대로 씁니다. --return_normals는 기본 1로 넣습니다.
 - 데이터 인자: --cut_prob, --rot_mode, --max_deg, --trans_mm, --scale_mm, --pose_seed, --limit, --points_dir, --split_csv
 - 모니터링 인자
-    --best_metric rot|rmse   best 모델·조기 종료 기준: 검증 평균 회전 오차(원본과 같음, 기본) | 검증 RMSE 중앙값(mm)
+    --best_metric rmse|rot   best 모델 기준: 검증 RMSE 중앙값(mm, 기본) | 검증 평균 회전 오차(원본 BiTr 기준)
+    --seed 0                 torch·numpy·random seed (모델 초기값, 섞는 순서, 증강, 점 선택). -1이면 고정 안 함.
+                             GPU 연산(scatter 등)의 비결정성 때문에 완전히 같은 숫자까지는 보장되지 않습니다.
     --n_vis 12               3D 뷰어 '학습 결과' 모드의 대표 세트 수
     --step_log_every 50      step 로그를 몇 step마다 남길지 (원본은 매 step)
 - 검증(5 epoch마다, upstream 주기)은 bitedata.monitor.ValMonitor로 합니다: mm 지표·성공률·교합 지표를 tensorboard에,
@@ -51,7 +53,8 @@ def main():
     for k in ('pose_seed', 'limit'):
         ap.add_argument('--' + k, type=int, default=bite_dataset.CONFIG[k])
     ap.add_argument('--runs_dir', default=RUNS_DIR)
-    ap.add_argument('--best_metric', default='rot', choices=['rot', 'rmse'])
+    ap.add_argument('--best_metric', default='rmse', choices=['rmse', 'rot'])
+    ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--n_vis', type=int, default=12)
     ap.add_argument('--step_log_every', type=int, default=50)
     bite, rest = ap.parse_known_args()
@@ -77,7 +80,7 @@ def main():
     os.makedirs(tf_log, exist_ok=True)
     with open(os.path.join(tf_log, 'bite_config.json'), 'w', encoding='utf-8') as fp:
         flags = {k: v for k, v in vars(FLAGS).items() if isinstance(v, (int, float, str, bool, type(None)))}
-        mon = {k: getattr(bite, k) for k in ('best_metric', 'n_vis', 'step_log_every')}
+        mon = {k: getattr(bite, k) for k in ('best_metric', 'n_vis', 'step_log_every', 'seed')}
         json.dump({'bite': bite_dataset.CONFIG, 'flags': flags, 'monitor': mon}, fp, ensure_ascii=False, indent=1)
 
     FLAGS.writer = writer = SummaryWriter(tf_log)
@@ -89,6 +92,13 @@ def main():
     FLAGS.test_logger = logging.getLogger('test')
     log.info(FLAGS)
     log.info(f'bite config: {bite_dataset.CONFIG}, monitor: {mon}')
+
+    if bite.seed >= 0:
+        import random
+        random.seed(bite.seed)
+        np.random.seed(bite.seed)
+        torch.manual_seed(bite.seed)
+        torch.cuda.manual_seed_all(bite.seed)
 
     import train as up_train             # upstream/train.py (main 블록은 실행되지 않음)
     up_train.GraphDataSet = bite_dataset.BiteGraph

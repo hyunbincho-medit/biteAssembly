@@ -8,7 +8,7 @@ BiTr 데이터셋 약속 (upstream/ModelNet40/BBGraphDataset.py 참고)
 우리 데이터
   bitedata.extract_points가 저장한 data/points/v1/{set}.npz에서
   ref = 하악, src = 상악. 턱마다 중심 빼기 + 독립 무작위 자세 + SCALE_MM으로 나누기 (bitedata.poses).
-  train: 매번 새 자세. val/test: 세트 이름 + pose_seed로 고정된 자세 (모든 모델에서 같은 입력).
+  train: 매번 새 자세(torch seed에서 이어지는 난수). val/test: 세트 이름 + pose_seed로 고정된 자세 (모든 모델에서 같은 입력).
 """
 import os
 import sys
@@ -60,11 +60,20 @@ class BitePairDataset(torch.utils.data.Dataset):
     def __len__(self):
         return len(self.sets)
 
+    def _train_rng(self, i):
+        """학습용 난수. torch seed(train_bite --seed)에서 이어지도록 만들어 같은 seed면 같은 증강이 나옵니다.
+
+        DataLoader worker 안에서는 torch.initial_seed()가 (epoch마다 바뀌는 base seed + worker 번호)이고,
+        worker가 없을 때를 위해 호출 횟수도 섞습니다.
+        """
+        self._calls = getattr(self, '_calls', 0) + 1
+        return np.random.default_rng([torch.initial_seed() % 2 ** 63, i, self._calls])
+
     def get_pair(self, i):
         """BiTr 형식 dict와 함께 평가용 정보(N_ref, N_src, set, ver, cut)를 돌려줍니다."""
         name = self.sets[i]
         c = self.cfg
-        rng = pose_rng(name, c['pose_seed']) if self.fixed_pose else np.random.default_rng()
+        rng = pose_rng(name, c['pose_seed']) if self.fixed_pose else self._train_rng(i)
         z = np.load(os.path.join(c['points_dir'], name + '.npz'))
         pair = sample_pair(z, rng, self.num_points, cut_prob=c['cut_prob'], rot_mode=c['rot_mode'],
                            max_deg=c['max_deg'], trans_mm=c['trans_mm'], scale=c['scale_mm'])

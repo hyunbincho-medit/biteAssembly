@@ -46,6 +46,7 @@ $P BiTr/train_bite.py --exp_name bite_n1024 --num_points 1024 --batch_size 8 --n
     --num_epochs 300 --save_model 1 --save_freq 20
 ```
 - BiTr 인자(`upstream/args.py`)는 그대로 씁니다. `--return_normals`는 기본 1로 들어갑니다.
+- 조기 종료는 없습니다(upstream EarlyStopping의 patience가 무한대). 정한 epoch를 끝까지 돌고, 검증 기준이 가장 좋을 때 `runs/saved_model/{exp}_best.pt`를 저장합니다.
 - 우리 인자
 
 | 인자 | 기본 | 뜻 |
@@ -56,7 +57,8 @@ $P BiTr/train_bite.py --exp_name bite_n1024 --num_points 1024 --batch_size 8 --n
 | `--scale_mm` | 50 | 모든 세트를 이 값으로 나눔 |
 | `--pose_seed` | 0 | 검증/테스트 고정 자세 seed |
 | `--limit` | 0 | 분할마다 앞에서 몇 세트만 (시험용) |
-| `--best_metric` | rot | best 모델·조기 종료 기준: 검증 평균 회전 오차(원본과 같음) / rmse(검증 RMSE 중앙값 mm) |
+| `--best_metric` | rmse | best 모델 기준: 검증 RMSE 중앙값(mm) / rot(검증 평균 회전 오차, 원본 BiTr 기준) |
+| `--seed` | 0 | torch·numpy·random seed (초기값, 섞는 순서, 증강). -1이면 고정 안 함. GPU 연산 비결정성으로 완전 동일까지는 보장 안 됨 |
 | `--n_vis` | 12 | 뷰어 '학습 결과'의 대표 세트 수 (방향 뒤집힘 2개 포함) |
 | `--step_log_every` | 50 | step 로그를 몇 step마다 남길지 |
 
