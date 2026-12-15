@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+
+# 캐시 (디코딩 메쉬, 치아 분할 결과)
+align/cache*/
+
+# 학습에 필요 없는 자료 (백업, 렌더 이미지, 뷰어, 파일럿 결과, 원본 zip)
+docs/
+
+# 원본 스캔은 제외하고, 학습 기준 CSV와 정리 문서만 추적
+data/*
+!data/eda_out/
+data/eda_out/*
+!data/eda_out/clean_all/
+
+# 로그
+*.log

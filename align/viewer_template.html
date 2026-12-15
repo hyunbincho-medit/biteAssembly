@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><title>스캔 방향 정렬 전후 비교 (표본 100세트)</title>
+<style>
+html,body{margin:0;height:100%;font-family:sans-serif;background:#1b1d21;color:#ddd;overflow:hidden}
+#p{position:absolute;left:0;top:0;bottom:0;width:300px;background:#25282e;padding:10px;box-sizing:border-box;display:flex;flex-direction:column;font-size:13px}
+#list{flex:1;overflow:auto;background:#1f2227;margin:6px 0;border:1px solid #333}
+#list div{padding:3px 6px;cursor:pointer;white-space:nowrap;font-size:12px}
+#list div:hover{background:#333a44}#list div.on{background:#3d5a80;color:#fff}#list div.chk{color:#f0a05a}
+#info{background:#1f2227;padding:6px;border:1px solid #333;font-size:12px;line-height:1.5}
+select{width:100%;margin:3px 0}button{margin:2px 2px 4px 0;padding:3px 7px}h3{margin:6px 0 3px;font-size:14px}
+.m{color:#9ab;font-size:12px;line-height:1.5}
+#view{position:absolute;left:300px;right:0;top:0;bottom:0;display:flex}
+.pane{flex:1;position:relative;border-left:1px solid #333}
+.pane .t{position:absolute;left:10px;top:8px;font-size:14px;font-weight:bold;color:#fff;pointer-events:none;text-shadow:0 0 3px #000}
+.pane .t small{display:block;font-weight:normal;color:#aab;font-size:12px}
+</style></head><body>
+<div id="p">
+  <h3>보기</h3>
+  <div><button id="bSet" onclick="setMode('set')">세트별 비교</button><button id="bAll" onclick="setMode('all')">전체 겹쳐보기</button></div>
+  <h3>세트 정렬 순서</h3>
+  <select id="ord"><option value="name">세트 이름</option><option value="rot">상하악 회전 차이 큰 순</option><option value="trans">상하악 이동 차이 큰 순</option></select>
+  <div class="m" id="cnt"></div>
+  <div id="list"></div>
+  <div id="info"></div>
+  <h3>적용 행렬</h3>
+  <select id="mk"><option value="Ml">하악 기준 M_lower (기본)</option><option value="Mu">상악 기준 M_upper</option></select>
+  <h3>표시</h3>
+  <label><input type="checkbox" id="tU" checked> <span style="color:#5fa0e8">상악</span></label>
+  <label><input type="checkbox" id="tL" checked> <span style="color:#e86060">하악</span></label>
+  <label><input type="checkbox" id="tO"> <span style="color:#55c86a">bite</span></label><br>
+  <label><input type="checkbox" id="tR" checked> 기준 메쉬 (정렬 후 화면)</label>
+  <div><button onclick="view('oc')">교합면(+Y)</button><button onclick="view('fz')">+Z</button><button onclick="view('bz')">-Z</button><button onclick="view('sx')">+X</button><button onclick="view('iso')">비스듬히</button></div>
+  <div class="m">드래그: 회전(두 화면 함께) / 휠: 확대 / ← →: 이전·다음 세트<br>축: 빨강 X, 초록 Y, 파랑 Z (원점, 30mm)<br>전체 겹쳐보기: 파랑 = full scan, 주황 = partial scan</div>
+</div>
+<div id="view">
+  <div class="pane" id="pa"><div class="t">정렬 전<small>xform 적용 좌표</small></div></div>
+  <div class="pane" id="pb"><div class="t">정렬 후<small id="pbs">하악 기준 행렬 적용 · 회색 = 기준 메쉬</small></div></div>
+</div>
+<script>__THREE__</script><script>__ORBIT__</script>
+<script>
+const D=__DATA__;
+const COL={upper:0x2f7fd0,lower:0xd84040,occ:0x35b04a};
+function b64(s,T){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer)}
+function geom(m){const v=b64(m.v,Uint16Array),f=b64(m.f,m.f32?Uint32Array:Uint16Array),p=new Float32Array(v.length);
+  for(let j=0;j<v.length;j+=3){p[j]=v[j]*m.s[0]+m.o[0];p[j+1]=v[j+1]*m.s[1]+m.o[1];p[j+2]=v[j+2]*m.s[2]+m.o[2]}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setIndex(new THREE.BufferAttribute(f,1));g.computeVertexNormals();return g}
+function M4(a){return new THREE.Matrix4().set(...a)}
+function mkPane(el){const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(devicePixelRatio);el.appendChild(R.domElement);
+  const S=new THREE.Scene();S.background=new THREE.Color(0x1b1d21);S.add(new THREE.HemisphereLight(0xffffff,0x444455,0.6));
+  const L=new THREE.DirectionalLight(0xffffff,0.7);S.add(L);S.add(new THREE.AxesHelper(30));
+  const C=new THREE.PerspectiveCamera(35,1,0.5,3000);const O=new THREE.OrbitControls(C,R.domElement);
+  const G=new THREE.Group();S.add(G);return {el,R,S,L,C,O,G,center:new THREE.Vector3(),size:80}}
+const A=mkPane(document.getElementById('pa')),B=mkPane(document.getElementById('pb'));
+const refG=new THREE.Group();B.S.add(refG);
+for(const p of ['upper','lower']){const me=new THREE.Mesh(geom(D.ref[p]),new THREE.MeshPhongMaterial({color:0xbbbbbb,transparent:true,opacity:0.22,depthWrite:false,side:THREE.DoubleSide}));refG.add(me)}
+let syncing=false;
+function sync(src,dst){if(syncing)return;syncing=true;const off=src.C.position.clone().sub(src.O.target);const k=dst.size/src.size;
+  dst.C.position.copy(dst.center).add(off.multiplyScalar(k));dst.C.up.copy(src.C.up);dst.O.target.copy(dst.center);dst.C.lookAt(dst.center);dst.O.update();syncing=false}
+A.O.addEventListener('change',()=>sync(A,B));B.O.addEventListener('change',()=>sync(B,A));
+function resize(){for(const P of [A,B]){const w=P.el.clientWidth,h=P.el.clientHeight;P.R.setSize(w,h);P.C.aspect=w/h;P.C.updateProjectionMatrix()}}addEventListener('resize',resize);
+const cache={};let mode='set',SHOW=[],cur=0,lastView='iso';
+function setGeo(i){if(!cache[i]){const s=D.sets[i];cache[i]={};for(const k of ['upper','lower','occ'])cache[i][k]=geom(s.m[k])}return cache[i]}
+function clear(G){while(G.children.length)G.remove(G.children[0])}
+function fitPane(P,box){box.getCenter(P.center);const sz=new THREE.Vector3();box.getSize(sz);P.size=Math.max(sz.x,sz.y,sz.z,1)}
+const vis=()=>({upper:tU.checked,lower:tL.checked,occ:tO.checked});
+function curMat(s){return M4(s[mk.value])}
+function draw(){clear(A.G);clear(B.G);refG.visible=tR.checked;
+  const bA=new THREE.Box3(),bB=new THREE.Box3();
+  if(mode=='set'){const i=SHOW[cur];if(i===undefined)return;const s=D.sets[i],g=setGeo(i),M=curMat(s),V=vis();
+    for(const k of ['upper','lower','occ']){if(!V[k])continue;
+      const a=new THREE.Mesh(g[k],new THREE.MeshPhongMaterial({color:COL[k],side:THREE.DoubleSide,shininess:25}));A.G.add(a);
+      const b=new THREE.Mesh(g[k],a.material);b.matrixAutoUpdate=false;b.matrix.copy(M);B.G.add(b);
+      g[k].computeBoundingBox();bA.union(g[k].boundingBox);bB.union(g[k].boundingBox.clone().applyMatrix4(M))}
+    info(s)}
+  else{for(const s of D.sets){const p=b64(s.pts,Float32Array),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+      const mat=new THREE.PointsMaterial({color:s.partial?0xf0a030:0x4a90e2,size:1.2,sizeAttenuation:true,transparent:true,opacity:0.6});
+      const a=new THREE.Points(g,mat);A.G.add(a);const b=new THREE.Points(g,mat);b.matrixAutoUpdate=false;b.matrix.copy(curMat(s));B.G.add(b);
+      g.computeBoundingBox();bA.union(g.boundingBox);bB.union(g.boundingBox.clone().applyMatrix4(curMat(s)))}
+    document.getElementById('info').innerHTML=`전체 ${D.sets.length}세트 겹쳐보기<br>full ${D.sets.filter(s=>!s.partial).length} · partial ${D.sets.filter(s=>s.partial).length}`}
+  fitPane(A,bA);fitPane(B,bB);view(lastView)}
+function info(s){document.getElementById('info').innerHTML=`<b>${s.name}</b><br>상태: ${s.status=='ok'?'ok':'<span style="color:#f0a05a">확인 필요</span>'}${s.swap?' · <span style="color:#ffd166">상하악 교체 세트</span>':''}${s.flip?' · <span style="color:#7fd1ff">방향 뒤집힘 세트</span>':''}${s.partial?' · partial':' · full'}<br>상하악 행렬 회전 차이: ${s.rot.toFixed(1)}°<br>상하악 행렬 이동 차이: ${s.trans.toFixed(1)} mm<br>점수 하악 ${s.sl.toFixed(2)} · 상악 ${s.su.toFixed(2)}`}
+function view(t){lastView=t;const P={oc:[0,1,0.001],fz:[0,0.15,1],bz:[0,0.15,-1],sx:[1,0.15,0],iso:[0.7,0.6,1]}[t];
+  for(const Q of [A,B]){const d=Q.size*1.9;Q.C.position.copy(new THREE.Vector3(...P).normalize().multiplyScalar(d).add(Q.center));
+    Q.C.up.set(0,t=='oc'?0:1,t=='oc'?-1:0);Q.O.target.copy(Q.center);Q.C.near=Q.size/100;Q.C.far=Q.size*30;Q.C.updateProjectionMatrix();Q.C.lookAt(Q.center);Q.O.update()}}
+function refresh(){const o=ord.value;SHOW=D.sets.map((_,i)=>i);if(o!='name')SHOW.sort((x,y)=>D.sets[y][o]-D.sets[x][o]);
+  const L=document.getElementById('list');L.innerHTML='';SHOW.forEach((i,j)=>{const s=D.sets[i],d=document.createElement('div');
+    d.textContent=`${s.name.slice(0,8)}  ${s.rot.toFixed(1)}° ${s.trans.toFixed(1)}mm${s.swap?' [교체]':''}${s.flip?' [뒤집힘]':''}${s.partial?' [P]':''}`;if(s.status!='ok')d.className='chk';d.onclick=()=>{cur=j;mode='set';mark();draw()};L.appendChild(d)});
+  document.getElementById('cnt').textContent=`${D.sets.length}세트 (주황 = 확인 필요, [P] = partial, [뒤집힘] = 방향 뒤집힘)`;cur=0;mark();draw()}
+function mark(){document.querySelectorAll('#list div').forEach((d,j)=>{d.classList.toggle('on',mode=='set'&&j==cur);if(mode=='set'&&j==cur)d.scrollIntoView({block:'nearest'})})}
+function setMode(m){mode=m;mark();draw()}
+ord.onchange=refresh;mk.onchange=()=>{document.getElementById('pbs').textContent=(mk.value=='Ml'?'하악':'상악')+' 기준 행렬 적용 · 회색 = 기준 메쉬';draw()};
+for(const id of ['tU','tL','tO','tR'])document.getElementById(id).onchange=draw;
+addEventListener('keydown',e=>{if(mode!='set')return;if(e.key=='ArrowRight'&&cur<SHOW.length-1){cur++;mark();draw()}if(e.key=='ArrowLeft'&&cur>0){cur--;mark();draw()}});
+(function loop(){requestAnimationFrame(loop);for(const P of [A,B]){P.L.position.copy(P.C.position);P.R.render(P.S,P.C)}})();
+resize();refresh();
+</script></body></html>
