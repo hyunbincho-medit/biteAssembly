@@ -240,6 +240,7 @@ pip install -r requirements.txt pandas scipy tqdm
 | `make_split.py` | 세트 단위 학습/검증/테스트 80/10/10 (seed 2026). 미결정 29세트는 테스트에서 뺌 → `splits/split_v1.csv` (git 추적) |
 | `poses.py` | 입력 만들기: 턱마다 중심 빼기 → 독립 무작위 회전·이동 → 50mm로 나누기. 정답 `T_gt = N_ref · N_src⁻¹` (4장, 7장) |
 | `metrics.py` | 회전 오차(°), 이동 오차(mm), 상악 점 RMSE(mm), 근사 교합 지표(접촉·파고듦) |
+| `monitor.py` | 학습 중 검증(`ValMonitor`)과 테스트 평가(`evaluate_sets`). 모델은 예측 함수 하나만 넘기면 tensorboard 지표와 세트별 예측 CSV가 남음 |
 | `viewer.py`, `viewer/` | 전처리한 점을 보는 3D 뷰어 |
 
 약속: 기준 턱(ref) = 하악, 움직일 턱(src) = 상악. 검증·테스트 입력 자세는 `pose_rng(세트 이름, seed)`로 고정되어 모든 모델이 같은 입력을 받습니다.
@@ -259,5 +260,6 @@ ssh -N -L 8765:localhost:8765 hbcho@10.100.16.47
 ```
 - **GT 좌표:** 원본/base 컷 점, 컷으로 잘려 나가는 점(회색), 법선, 원본 메쉬 겹쳐 보기
 - **모델 입력:** 검증·테스트와 같은 고정 자세의 입력(seed, 점 수, 회전 방식 선택). '정답 적용'을 켜면 상악이 정답 자세로 돌아가 하악과 맞물려야 합니다.
+- **학습 결과:** `{모델}/runs/LOG/{exp}`의 검증 epoch별 예측과 `runs/eval/` 평가 CSV를 읽어 하악(빨강)·정답 상악(파랑)·예측 상악(초록)을 겹쳐 봅니다. 세트는 RMSE 큰 순, epoch 슬라이더로 학습 진행을 봅니다. 레포 밖 runs 폴더는 `--runs <경로>`로 추가합니다.
 - 필터: 분할, 미결정 후보, 방향 뒤집힘, 컷 방식. 컷 후 남은 비율 낮은 순 정렬. ← → 키로 세트 이동.
 - 주소 뒤 `#set=set_0218&mode=input&ver=cut&gt=1&mesh=1`처럼 붙이면 그 화면으로 바로 열립니다.

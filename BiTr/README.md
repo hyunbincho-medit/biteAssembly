@@ -43,11 +43,10 @@ bash BiTr/env/setup_bitr_env.sh /data1/hbcho/envs/bitr      # 다른 서버에�
 cd /data1/hbcho/biteAssembly
 P=/data1/hbcho/envs/bitr/bin/python
 $P BiTr/train_bite.py --exp_name bite_n1024 --num_points 1024 --batch_size 8 --num_workers 8 \
-    --num_epochs 200 --save_model 1 --save_freq 20
-tensorboard --logdir BiTr/runs/LOG
+    --num_epochs 300 --save_model 1 --save_freq 20
 ```
 - BiTr 인자(`upstream/args.py`)는 그대로 씁니다. `--return_normals`는 기본 1로 들어갑니다.
-- 우리 인자 (`bite_dataset.CONFIG`)
+- 우리 인자
 
 | 인자 | 기본 | 뜻 |
 |---|---|---|
@@ -57,14 +56,38 @@ tensorboard --logdir BiTr/runs/LOG
 | `--scale_mm` | 50 | 모든 세트를 이 값으로 나눔 |
 | `--pose_seed` | 0 | 검증/테스트 고정 자세 seed |
 | `--limit` | 0 | 분할마다 앞에서 몇 세트만 (시험용) |
+| `--best_metric` | rot | best 모델·조기 종료 기준: 검증 평균 회전 오차(원본과 같음) / rmse(검증 RMSE 중앙값 mm) |
+| `--n_vis` | 12 | 뷰어 '학습 결과'의 대표 세트 수 (방향 뒤집힘 2개 포함) |
+| `--step_log_every` | 50 | step 로그를 몇 step마다 남길지 |
 
-- 학습 중 평가(5 epoch마다)는 **검증 분할**로 하고, 회전 오차가 가장 작은 모델을 `runs/saved_model/{exp}_best.pt`에 저장합니다(upstream 동작).
-- upstream 로그의 `Rot error`는 도, `trans error`는 **scale_mm로 나눈 단위**입니다(×50 하면 mm).
+## 모니터링
+학습 중 검증은 upstream 주기(5 epoch마다)에 `bitedata.monitor.ValMonitor`로 합니다. 한 번 예측으로 원래 지표와 mm 지표를 함께 계산합니다.
+
+| 어디서 | 무엇을 |
+|---|---|
+| tensorboard `train_epoch/*` (매 epoch) | 평균 손실, 회전 오차(°), 이동 오차(mm) |
+| tensorboard `sys/*` | epoch 시간, GPU 최대 메모리, 학습률, 검증 시간, NaN 수 |
+| tensorboard `val_mm/*`, `val_success/*` | 검증 회전·이동·RMSE 중앙값/평균, RMSE 0.5/1/2/5mm 이내 비율 |
+| tensorboard `val_occlusion/*` | 예측 자세와 정답 자세의 파고듦·접촉 비율, 부호 거리 1분위 |
+| tensorboard `val_full/*`, `val_cut/*` | 원본/컷 입력을 따로 (검증 세트는 자세 난수로 반씩 나뉨) |
+| tensorboard `Test_epoch/*`, `Train/*` | upstream과 같은 이름의 지표 (`Test_epoch/t`, `Train/t_error`는 50mm로 나눈 단위) |
+| `runs/LOG/{exp}/log.txt` | `[train]`, `[val]` 요약 한 줄씩, NaN 경고 |
+| `runs/LOG/{exp}/monitor_history.csv` | 검증마다 요약 한 줄 |
+| `runs/LOG/{exp}/pred/val_epoch_XXXX.csv` | 검증 세트별 지표와 예측 행렬 → 3D 뷰어 '학습 결과' 모드 |
+
+```bash
+# 47번 서버 (둘 다 127.0.0.1에만 열림)
+/data1/hbcho/envs/bitr/bin/tensorboard --logdir BiTr/runs/LOG --port 6006
+~/miniconda3/envs/bite/bin/python -m bitedata.viewer --port 8765
+# PC
+ssh -N -L 6006:localhost:6006 -L 8765:localhost:8765 hbcho@10.100.16.47
+# 브라우저: http://localhost:6006 (지표), http://localhost:8765 → '학습 결과' (예측 3D)
+```
 
 ## 평가
 ```bash
 $P BiTr/eval_bite.py --exp_name bite_n1024 --subset test        # full·cut 두 버전
 ```
-- 결과: `runs/eval/{exp}_{subset}_{full|cut}.csv`(세트별), `runs/eval/{exp}_{subset}_summary.json`
+- 결과: `runs/eval/{exp}_{subset}_{full|cut}.csv`(세트별 지표와 예측 행렬), `runs/eval/{exp}_{subset}_summary.json`. 뷰어 '학습 결과'에서 오차 큰 순으로 볼 수 있습니다.
 - 지표(`bitedata/metrics.py`): 회전 오차(°), 이동 오차(mm, 상악 중심 위치), 상악 점 RMSE(mm), 근사 교합 지표(접촉 비율, 파고듦 비율, 부호 거리 1분위). 저장된 8,192개 점 전체로 계산하므로 학습 점 수가 달라도 비교할 수 있습니다.
 - ICP 미세 정합(upstream `--icp finetune`)은 쓰지 않습니다. 상악·하악은 같은 면이 겹치는 것이 아니라 맞닿는 면이라, ICP는 상악을 하악 표면에 겹치도록 끌어당깁니다.

@@ -80,3 +80,22 @@ def predict(model, g_ref, g_src, FLAGS):
     fd[(0, 0)] = g_batch.ndata['c'].reshape((g_batch.ndata['c'].shape[0], -1, 1)) * 0.5
     r, t = model(feature_dict=fd, g=g_batch)[:2]
     return r, t.reshape(r.shape[0], 3)
+
+
+def make_predict_batch(model, FLAGS):
+    """bitedata.monitor용 예측 함수: sample_pair 결과 목록 → 4x4 예측 변환 목록 (src 입력 → ref 입력)."""
+    import dgl
+    import numpy as np
+    import torch
+    from ModelNet40.data_utils import convert_to_graph
+
+    def predict_batch(pairs):
+        gs = [convert_to_graph(p, k_neighbor=FLAGS.k_neighbor, use_knn=True, type='simple') for p in pairs]
+        with torch.no_grad():
+            r, t = predict(model, dgl.batch([g[0] for g in gs]), dgl.batch([g[1] for g in gs]), FLAGS)
+        T = np.tile(np.eye(4), (len(pairs), 1, 1))
+        T[:, :3, :3] = r.double().cpu().numpy()
+        T[:, :3, 3] = t.double().cpu().numpy()
+        return list(T)
+
+    return predict_batch

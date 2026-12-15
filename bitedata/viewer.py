@@ -10,8 +10,11 @@
 - GT 좌표: 저장된 상악·하악 점(원본/base 컷), 컷으로 잘려 나가는 점(회색), 법선, 원본 메쉬 겹쳐 보기
 - 모델 입력: bitedata.poses.sample_pair와 pose_rng(세트, seed)로 만든 고정 입력 자세 (검증/테스트 평가와 같은 입력).
   '정답 적용'을 켜면 정답 변환으로 상악을 하악 쪽으로 옮겨 다시 맞붙입니다. 표시 단위는 mm(입력 좌표 × scale).
+- 학습 결과: {모델}/runs/LOG/{exp}의 검증 epoch별 예측(pred/val_epoch_XXXX.csv)과 runs/eval/의 평가 CSV를 읽어
+  하악(빨강)·정답 상악(파랑)·예측 상악(초록)을 겹쳐 봅니다. 세트는 RMSE 큰 순.
 """
 import argparse
+import glob
 import json
 import os
 import struct
@@ -86,8 +89,11 @@ def points_input(srv, s, q):
     ver = q.get('ver', 'full')
     n = int(q.get('n', 1024))
     rot = q.get('rot', 'so3')
+    max_deg = float(q.get('maxdeg', 15.0))
+    trans = float(q.get('trans', 10.0))
     rng = pose_rng(s, seed)
-    pair = sample_pair(z, rng, n, cut_prob=1.0 if ver == 'cut' else 0.0, rot_mode=rot, scale=SCALE_MM)
+    pair = sample_pair(z, rng, n, cut_prob=1.0 if ver == 'cut' else 0.0, rot_mode=rot, max_deg=max_deg,
+                       trans_mm=trans, scale=SCALE_MM)
     full = stored_in_pose(z, pair, SCALE_MM)
     T = pair['transform'].astype(np.float64)
     sc = SCALE_MM
@@ -117,6 +123,51 @@ def mesh(srv, s, jaw):
     return struct.pack('<II', len(v), len(f)) + v.tobytes() + f.tobytes()
 
 
+RESULT_COLS = ('set', 'variant', 'rot_err_deg', 'trans_err_mm', 'rmse_mm', 'pred_pen_frac', 'gt_pen_frac',
+               'pred_contact_frac', 'gt_contact_frac', 'pred_signed_p01', 'gt_signed_p01')
+
+
+def find_runs(extra_dirs=()):
+    """{모델}/runs/LOG/{exp}/bite_config.json 이 있는 실험 목록. 검증 epoch별 예측과 테스트 평가 CSV를 찾습니다."""
+    roots = glob.glob(os.path.join(REPO_ROOT, '*', 'runs')) + list(extra_dirs)
+    runs = {}
+    for root in roots:
+        for cfgp in sorted(glob.glob(os.path.join(root, 'LOG', '*', 'bite_config.json'))):
+            log_dir = os.path.dirname(cfgp)
+            exp = os.path.basename(log_dir)
+            conf = json.load(open(cfgp, encoding='utf-8'))
+            monp = os.path.join(log_dir, 'monitor_config.json')
+            mon = json.load(open(monp, encoding='utf-8')) if os.path.exists(monp) else {}
+            inp = mon.get('input') or conf['bite']
+            rel = os.path.relpath(log_dir, REPO_ROOT)
+            rid = rel if not rel.startswith('..') else log_dir
+            val = sorted(glob.glob(os.path.join(log_dir, 'pred', 'val_epoch_*.csv')))
+            tests = sorted(p for p in glob.glob(os.path.join(root, 'eval', exp + '_*.csv')))
+            runs[rid] = {
+                'id': rid, 'exp': exp, 'model': os.path.basename(os.path.dirname(os.path.abspath(root))),
+                'num_points': mon.get('num_points', conf['flags'].get('num_points')),
+                'seed': inp.get('pose_seed', 0), 'rot': inp.get('rot_mode', 'so3'),
+                'maxdeg': inp.get('max_deg', 15.0), 'trans': inp.get('trans_mm', 10.0),
+                'scale': inp.get('scale_mm', SCALE_MM), 'vis_sets': mon.get('vis_sets', []),
+                'sources': [{'id': 'val:' + os.path.basename(p)[10:14], 'label': f'검증 epoch {int(os.path.basename(p)[10:14])}',
+                             'path': p} for p in val]
+                + [{'id': 'test:' + os.path.basename(p), 'label': '평가 ' + os.path.basename(p)[len(exp) + 1:-4], 'path': p}
+                   for p in tests],
+            }
+    return runs
+
+
+def result_rows(path):
+    df = pd.read_csv(path, encoding='utf-8-sig')
+    pcols = [f'p{k:02d}' for k in range(16)]
+    out = []
+    for r in df.to_dict('records'):
+        d = {k: (None if isinstance(r.get(k), float) and np.isnan(r[k]) else r.get(k)) for k in RESULT_COLS}
+        d['p'] = [float(r[c]) for c in pcols] if all(c in r for c in pcols) else None
+        out.append(d)
+    return out
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -140,6 +191,18 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, open(os.path.join(STATIC, u.path[1:]), 'rb').read(), 'application/javascript')
             if u.path == '/api/sets':
                 return self.send(200, json.dumps(srv.index, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            if u.path == '/api/runs':
+                srv.runs = find_runs(srv.extra_runs)
+                body = [{k: v for k, v in r.items()} | {'sources': [{'id': x['id'], 'label': x['label']} for x in r['sources']]}
+                        for r in srv.runs.values()]
+                return self.send(200, json.dumps(body, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            if u.path == '/api/result':
+                run = srv.runs.get(q.get('run', ''))
+                src = next((x for x in (run or {}).get('sources', []) if x['id'] == q.get('src')), None)
+                if src is None:   # 목록에 있는 실험·결과만 받음
+                    return self.send(400, b'unknown run/source', 'text/plain')
+                return self.send(200, json.dumps(result_rows(src['path']), ensure_ascii=False).encode('utf-8'),
+                                 'application/json; charset=utf-8')
             s = q.get('set', '')
             if s not in srv.set_names:   # 목록에 있는 세트 이름만 받음 (경로 조작 방지)
                 return self.send(400, b'unknown set', 'text/plain')
@@ -160,11 +223,14 @@ def main():
     ap.add_argument('--port', type=int, default=8765)
     ap.add_argument('--points_dir', default=POINTS_DIR)
     ap.add_argument('--data_root', default=DEFAULT_DATA_ROOT)
+    ap.add_argument('--runs', action='append', default=[], help='추가로 볼 runs 폴더 (기본: 레포의 {모델}/runs)')
     a = ap.parse_args()
     srv = ThreadingHTTPServer(('127.0.0.1', a.port), H)
     srv.points_dir, srv.data_root = a.points_dir, a.data_root
     srv.index, srv.params = build_index(a.points_dir)
     srv.set_names = {r['set'] for r in srv.index}
+    srv.extra_runs = a.runs
+    srv.runs = find_runs(a.runs)
     print(f'점: {a.points_dir} ({sum(r["has"] for r in srv.index)}/{len(srv.index)}세트)')
     print(f'서버 주소 http://127.0.0.1:{a.port} (PC에서는 SSH 터널 후 http://localhost:{a.port}, 종료: Ctrl+C)', flush=True)
     try:

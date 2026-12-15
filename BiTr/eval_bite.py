@@ -3,7 +3,8 @@
 실행:
   python BiTr/eval_bite.py --exp_name bite_n1024 --subset test            # best 체크포인트, full·cut 두 버전
   python BiTr/eval_bite.py --exp_name bite_n1024 --ckpt last --limit 20
-결과: runs/eval/{exp}_{subset}_{variant}.csv (세트별), runs/eval/{exp}_{subset}_summary.json
+결과: runs/eval/{exp}_{subset}_{variant}.csv (세트별 지표와 예측 행렬 p00..p15), runs/eval/{exp}_{subset}_summary.json
+      3D 뷰어 '학습 결과' 모드에서 세트별 예측을 오차 큰 순으로 볼 수 있습니다.
 
 - 입력 자세는 세트 이름 + pose_seed로 고정됩니다(모든 모델 공통). full과 cut은 같은 자세, 다른 점입니다.
 - 지표는 저장된 8,192개 점 전체로 계산합니다(학습 점 수와 무관하게 모델끼리 비교 가능).
@@ -16,13 +17,12 @@ import os
 import time
 from argparse import Namespace
 
-import numpy as np
 
-from bitr_common import RUNS_DIR, build_model, predict
+from bitr_common import RUNS_DIR, build_model, make_predict_batch
 
-import bite_dataset
-from bitedata.metrics import evaluate_pair, summarize
-from bitedata.poses import stored_in_pose
+import pandas as pd
+from bitedata.metrics import summarize
+from bitedata.monitor import INPUT_KEYS, evaluate_sets
 
 
 def main():
@@ -33,10 +33,10 @@ def main():
     ap.add_argument('--variants', default='full,cut')
     ap.add_argument('--ckpt', default='best', help='best | last | 파일 경로')
     ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--batch_size', type=int, default=8)
     a = ap.parse_args()
 
     import torch
-    from ModelNet40.data_utils import convert_to_graph
 
     cfg_path = os.path.join(a.runs_dir, 'LOG', a.exp_name, 'bite_config.json')
     conf = json.load(open(cfg_path, encoding='utf-8'))
@@ -52,29 +52,23 @@ def main():
     out_dir = os.path.join(a.runs_dir, 'eval')
     os.makedirs(out_dir, exist_ok=True)
     summary = {'exp_name': a.exp_name, 'ckpt': ck, 'subset': a.subset}
-    import dgl
-    import pandas as pd
+    split = pd.read_csv(conf['bite']['split_csv'], encoding='utf-8-sig')
+    names = split.loc[split['split'] == a.subset, 'set'].tolist()
+    if a.limit:
+        names = names[:a.limit]
+    cfg = {k: conf['bite'][k] for k in INPUT_KEYS}
+    summary['input'] = cfg
+    pb = make_predict_batch(model, FLAGS)
     for variant in a.variants.split(','):
-        cfg = dict(conf['bite'], cut_prob=1.0 if variant == 'cut' else 0.0, limit=a.limit)
-        ds = bite_dataset.BitePairDataset(a.subset, num_points=FLAGS.num_points, return_normals=FLAGS.return_normals,
-                                          fixed_pose=True, cfg=cfg)
-        rows, t0 = [], time.time()
-        for i in range(len(ds)):
-            pair = ds.get_pair(i)
-            g_ref, g_src = convert_to_graph(pair, k_neighbor=FLAGS.k_neighbor, use_knn=True, type='simple')
-            with torch.no_grad():
-                r, t = predict(model, dgl.batch([g_ref]), dgl.batch([g_src]), FLAGS)
-            T = np.eye(4)
-            T[:3, :3] = r[0].double().cpu().numpy()
-            T[:3, 3] = t[0].double().cpu().numpy()
-            row = {'set': pair['set'], 'variant': variant}
-            z = np.load(os.path.join(ds.cfg['points_dir'], pair['set'] + '.npz'))
-            row.update(evaluate_pair(stored_in_pose(z, pair, ds.cfg['scale_mm']), T, ds.cfg['scale_mm']))  # 저장된 점 전체로 지표
-            rows.append(row)
-        sec = (time.time() - t0) / max(len(ds), 1)
+        t0 = time.time()
+        rows = evaluate_sets(names, pb, cfg, FLAGS.num_points, cut_prob=1.0 if variant == 'cut' else 0.0,
+                             batch_size=a.batch_size)
+        sec = (time.time() - t0) / max(len(rows), 1)
         pd.DataFrame(rows).to_csv(os.path.join(out_dir, f'{a.exp_name}_{a.subset}_{variant}.csv'),
                                   index=False, encoding='utf-8-sig')
-        s = summarize(rows)
+        ok = [r for r in rows if not r.get('nan')]
+        s = summarize(ok)
+        s['n_nan'] = len(rows) - len(ok)
         s['sec_per_pair'] = sec
         summary[variant] = s
         print(f'[{variant}] ' + ', '.join(f'{k}={v:.3f}' if isinstance(v, float) else f'{k}={v}' for k, v in s.items()))

@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><title>bite 전처리 점 뷰어</title>
+<!doctype html><html><head><meta charset="utf-8"><title>bite 점·학습 결과 뷰어</title>
 <style>
 html,body{margin:0;height:100%;font-family:sans-serif;background:#1b1d21;color:#ddd;overflow:hidden}
 #c{position:absolute;left:330px;right:0;top:0;bottom:0}
@@ -29,9 +29,18 @@ label{cursor:pointer}
 
   <h3>보기</h3>
   <div class="row"><label><input type="radio" name="mode" value="gt" checked> GT 좌표</label>
-    <label><input type="radio" name="mode" value="input"> 모델 입력</label></div>
+    <label><input type="radio" name="mode" value="input"> 모델 입력</label>
+    <label><input type="radio" name="mode" value="result"> 학습 결과</label></div>
   <div class="box">
-    <div class="row">버전 <label><input type="radio" name="ver" value="full" checked> 원본</label><label><input type="radio" name="ver" value="cut"> base 컷</label></div>
+    <div id="res_opts" style="display:none">
+      <div class="row">실험 <select id="r_run"></select></div>
+      <div class="row">결과 <select id="r_src"></select></div>
+      <div class="row">epoch <input type="range" id="r_ep" min="0" max="0" value="0" style="flex:1"><span id="r_ep_lab" class="m"></span></div>
+      <label><input type="checkbox" id="r_vis"> 대표 세트만</label>
+      <label><input type="checkbox" id="r_showgt" checked> <span style="color:#6fa8f0">정답 상악</span></label>
+      <label><input type="checkbox" id="r_showpred" checked> <span style="color:#6fdc8f">예측 상악</span></label>
+    </div>
+    <div class="row" id="ver_row">버전 <label><input type="radio" name="ver" value="full" checked> 원본</label><label><input type="radio" name="ver" value="cut"> base 컷</label></div>
     <div id="gt_opts"><label><input type="checkbox" id="o_removed" checked> 잘려 나간 점 회색으로 (컷 버전)</label></div>
     <div id="in_opts" style="display:none">
       <div class="row">seed <input type="number" id="o_seed" value="0" style="width:52px">
@@ -55,19 +64,19 @@ label{cursor:pointer}
 <script src="three.min.js"></script><script src="OrbitControls.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const COL={upper:0x4f8fe0,lower:0xe06060,removed:0x8a8a8a,normal:0xe8d36a,mupper:0x9cc4f5,mlower:0xf5a3a3};
+const COL={upper:0x4f8fe0,lower:0xe06060,removed:0x8a8a8a,normal:0xe8d36a,mupper:0x9cc4f5,mlower:0xf5a3a3,pred:0x3fcf6f,mpred:0xa5e8b8};
 const el=$('c'),msg=$('msg');
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(devicePixelRatio);el.appendChild(R.domElement);
 const S=new THREE.Scene();S.background=new THREE.Color(0x1b1d21);
 const cam=new THREE.PerspectiveCamera(40,1,0.5,4000);const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;
 S.add(new THREE.HemisphereLight(0xffffff,0x444455,0.6));const dl=new THREE.DirectionalLight(0xffffff,0.7);S.add(dl);
 const grp=new THREE.Group();S.add(grp);
-let center=new THREE.Vector3(),size=80,ALL=[],SHOW=[],cur=-1,token=0,DATA=null;
+let center=new THREE.Vector3(),size=80,ALL=[],SHOW=[],cur=-1,token=0,DATA=null,RUNS=[],RUN=null,RES=[],IDX={};
 function resize(){const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
 function view(t){const d=size*1.7,P={oc:[0,1,0.001],fr:[0,0.15,1],sd:[1,0.15,0],iso:[0.7,0.6,1]}[t];
   cam.position.copy(new THREE.Vector3(...P).normalize().multiplyScalar(d).add(center));cam.up.set(0,t=='oc'?0:1,t=='oc'?-1:0);
   ctl.target.copy(center);cam.near=size/200;cam.far=size*30;cam.updateProjectionMatrix();ctl.update()}
-function fit(){const b=new THREE.Box3();grp.traverse(o=>{if(o.isPoints&&o.visible){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);b.union(bb)}});
+function fit(){grp.updateMatrixWorld(true);const b=new THREE.Box3();grp.traverse(o=>{if(o.isPoints&&o.visible){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);b.union(bb)}});
   if(b.isEmpty())return;b.getCenter(center);const s=new THREE.Vector3();b.getSize(s);size=Math.max(s.x,s.y,s.z,1);view('iso')}
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 const ver=()=>document.querySelector('input[name=ver]:checked').value;
@@ -83,20 +92,39 @@ function normals(p,n,len){const k=Math.floor(p.length/3),step=2,out=new Float32A
 function clear(){while(grp.children.length){const c=grp.children[0];grp.remove(c);c.traverse(o=>{if(o.userData.keep)return;if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}}
 
 const meshCache={};
-async function meshObj(set,jaw,M){const key=set+'|'+jaw;if(!meshCache[key]){for(const k in meshCache)if(!k.startsWith(set+'|')){meshCache[k].dispose();delete meshCache[k]}
+async function meshObj(set,jaw,M,color){const key=set+'|'+jaw;if(!meshCache[key]){for(const k in meshCache)if(!k.startsWith(set+'|')){meshCache[k].dispose();delete meshCache[k]}
   msg.textContent='원본 메쉬 불러오는 중…';
   const b=await fetch(`/api/mesh?set=${encodeURIComponent(set)}&jaw=${jaw}`).then(r=>{if(!r.ok)throw new Error('mesh '+r.status);return r.arrayBuffer()});
   const h=new Uint32Array(b,0,2),g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b,8,h[0]*3),3));g.setIndex(new THREE.BufferAttribute(new Uint32Array(b,8+h[0]*12,h[1]*3),1));g.computeVertexNormals();
   meshCache[key]=g;msg.textContent=''}
-  const me=new THREE.Mesh(meshCache[key],new THREE.MeshPhongMaterial({color:jaw=='upper'?COL.mupper:COL.mlower,side:THREE.DoubleSide,transparent:true,opacity:+$('o_op').value,depthWrite:false,shininess:20}));
+  const me=new THREE.Mesh(meshCache[key],new THREE.MeshPhongMaterial({color:color??(jaw=='upper'?COL.mupper:COL.mlower),side:THREE.DoubleSide,transparent:true,opacity:+$('o_op').value,depthWrite:false,shininess:20}));
   me.userData.keep=true;  // 지오메트리는 캐시에 남김
-  if(M){me.matrixAutoUpdate=false;me.matrix.set(...M)}return me}
+  if(M){me.matrixAutoUpdate=false;if(M.isMatrix4)me.matrix.copy(M);else me.matrix.set(...M)}return me}
 
 async function build(refit){
   if(!DATA)return;const {meta,A}=DATA;clear();const my=token;
   const show={upper:$('o_upper').checked,lower:$('o_lower').checked},nrm=$('o_normal').checked,len=meta.mode=='gt'?0.8:0.8;
   const gU=new THREE.Group(),gL=new THREE.Group();grp.add(gU,gL);let leg=[];
+  const res=mode()=='result'?SHOW[cur]:null;
+  if(res){
+    // 예측 변환(입력 좌표) → 표시 좌표(mm): x' = R x + t*scale
+    const P=res.p,sc=meta.scale,Tp=P?new THREE.Matrix4().set(P[0],P[1],P[2],P[3]*sc,P[4],P[5],P[6],P[7]*sc,P[8],P[9],P[10],P[11]*sc,0,0,0,1):null;
+    if(show.lower)gL.add(pts(A.lower_p,COL.lower));
+    if(show.upper&&$('r_showgt').checked)gU.add(pts(A.upper_gt_p,COL.upper));
+    if(show.upper&&$('r_showpred').checked&&Tp){const o=pts(A.upper_p,COL.pred);o.matrixAutoUpdate=false;o.matrix.copy(Tp);gU.add(o)}
+    leg.push(`${RUN.exp} · ${$('r_src').selectedOptions[0]?.text??''} · ${res.variant=='cut'?'base 컷':'원본'} 입력`);
+    leg.push(`빨강 하악 · 파랑 정답 상악 · 초록 예측 상악`);
+    if(res.rmse_mm!=null)leg.push(`RMSE ${res.rmse_mm.toFixed(2)}mm · 회전 ${res.rot_err_deg.toFixed(2)}° · 이동 ${res.trans_err_mm.toFixed(2)}mm`);
+    else leg.push('<span style="color:#ff6b6b">예측이 NaN입니다</span>');
+    if($('o_mesh').checked){
+      try{if(show.lower)gL.add(await meshObj(res.set,'lower',meta.M_lower));
+        if(show.upper&&$('r_showgt').checked)gU.add(await meshObj(res.set,'upper',meta.M_upper_gt));
+        if(show.upper&&$('r_showpred').checked&&Tp)gU.add(await meshObj(res.set,'upper',Tp.clone().multiply(new THREE.Matrix4().set(...meta.M_upper)),COL.mpred));
+        if(my!=token)return}
+      catch(e){msg.textContent='메쉬 오류: '+e.message}
+      leg.push('반투명 면: 원본 메쉬 (같은 변환 적용)')}
+    $('legend').innerHTML=leg.join('<br>');if(refit)fit();return}
   if(meta.mode=='gt'){
     const v=ver();
     for(const j of ['upper','lower']){if(!show[j])continue;const g=j=='upper'?gU:gL;
@@ -124,21 +152,34 @@ async function build(refit){
   if(refit)fit()}
 
 async function load(i,refit=true){
-  cur=i;const s=SHOW[i];if(!s)return;const my=++token;
+  cur=i;const s0=SHOW[i];if(!s0)return;const my=++token;const s=mode()=='result'?(IDX[s0.set]||{set:s0.set,has:true}):s0;
   document.querySelectorAll('#list div').forEach((d,j)=>d.classList.toggle('on',j==i));
   const row=document.querySelectorAll('#list div')[i];if(row)row.scrollIntoView({block:'nearest'});
   let h=`<b>${s.set}</b> · ${s.split}`+(s.pen?' · <span style="color:#f0a05a">미결정 후보</span>':'')+(s.flip?' · <span style="color:#c9a0f0">방향 뒤집힘</span>':'')+'<br>';
   for(const j of ['upper','lower'])h+=`${j=='upper'?'상악':'하악'}: 정점 ${s[j+'_nv']??'-'} · 컷 ${s[j+'_method']} · 남은 비율 ${s[j+'_keep']!=null?s[j+'_keep'].toFixed(3):'-'}<br>`;
   if(!s.has)h+='<span style="color:#ff6b6b">점 파일 없음</span>';
+  if(mode()=='result'){const f=(v,d=2)=>v==null?'-':(+v).toFixed(d);
+    h+=`<b>예측</b> (${s0.variant}): RMSE ${f(s0.rmse_mm)}mm · 회전 ${f(s0.rot_err_deg)}° · 이동 ${f(s0.trans_err_mm)}mm<br>`+
+       `파고듦 비율 예측 ${f(s0.pred_pen_frac,3)} / 정답 ${f(s0.gt_pen_frac,3)} · 접촉 비율 예측 ${f(s0.pred_contact_frac,3)} / 정답 ${f(s0.gt_contact_frac,3)}`}
   $('info').innerHTML=h;
   if(!s.has){clear();DATA=null;return}
+  const q=mode()=='gt'?'mode=gt':mode()=='result'
+    ?`mode=input&ver=${s0.variant}&seed=${RUN.seed}&n=${RUN.num_points}&rot=${RUN.rot}&maxdeg=${RUN.maxdeg}&trans=${RUN.trans}`
+    :`mode=input&ver=${ver()}&seed=${+$('o_seed').value||0}&n=${$('o_n').value}&rot=${$('o_rot').value}`;
+  const key=s.set+'?'+q;if(DATA&&DATA.key==key){await build(refit);return}
   msg.textContent='불러오는 중…';
-  const q=mode()=='gt'?'mode=gt':`mode=input&ver=${ver()}&seed=${+$('o_seed').value||0}&n=${$('o_n').value}&rot=${$('o_rot').value}`;
   try{const b=await fetch(`/api/points?set=${encodeURIComponent(s.set)}&${q}`).then(r=>{if(!r.ok)return r.text().then(t=>{throw new Error(r.status+' '+t)});return r.arrayBuffer()});
-    if(my!=token)return;DATA=parse(b);msg.textContent='';await build(refit)}
+    if(my!=token)return;DATA=parse(b);DATA.key=key;msg.textContent='';await build(refit)}
   catch(e){if(my==token)msg.textContent='오류: '+e.message}}
 
-function refresh(){
+function refresh(keep){
+  if(mode()=='result'){const q=$('q').value.trim(),vis=new Set(RUN?.vis_sets||[]),onlyVis=$('r_vis').checked;
+    SHOW=RES.filter(r=>(!q||r.set.includes(q))&&(!onlyVis||vis.has(r.set))).sort((a,b)=>(b.rmse_mm??1e9)-(a.rmse_mm??1e9));
+    const L=$('list');L.innerHTML='';const fr=document.createDocumentFragment();
+    SHOW.forEach((r,i)=>{const d=document.createElement('div');d.textContent=`${r.set}  [${r.variant}]  ${r.rmse_mm==null?'NaN':r.rmse_mm.toFixed(2)+'mm'}`;
+      if(vis.has(r.set))d.className='flip';d.onclick=()=>load(i,false);fr.appendChild(d)});
+    L.appendChild(fr);$('cnt').textContent=`${SHOW.length} / ${RES.length} 세트 · RMSE 큰 순 (보라 = 대표 세트)`;
+    if(SHOW.length){const j=keep?SHOW.findIndex(r=>r.set==keep):-1;load(j<0?0:j,j<0)}else{clear();DATA=null}return}
   const sp=$('f_split').value,fl=$('f_flag').value,so=$('f_sort').value,q=$('q').value.trim();
   SHOW=ALL.filter(s=>(!sp||s.split==sp)&&(!q||s.set.includes(q))&&(!fl||(fl=='pen'?s.pen:fl=='flip'?s.flip:(s.upper_method==fl||s.lower_method==fl))));
   if(so!='name')SHOW=[...SHOW].sort((a,b)=>(a[so]??9)-(b[so]??9));
@@ -148,8 +189,29 @@ function refresh(){
     if(s.pen)d.className='pen';else if(s.flip)d.className='flip';d.onclick=()=>load(i);fr.appendChild(d)});
   L.appendChild(fr);$('cnt').textContent=`${SHOW.length} / ${ALL.length} 세트 (주황 = 미결정 후보, 보라 = 방향 뒤집힘)`;
   if(SHOW.length)load(0)}
-['f_split','f_flag','f_sort'].forEach(id=>$(id).onchange=refresh);$('q').oninput=refresh;
-document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{$('gt_opts').style.display=mode()=='gt'?'':'none';$('in_opts').style.display=mode()=='gt'?'none':'';load(cur)});
+['f_split','f_flag','f_sort'].forEach(id=>$(id).onchange=()=>refresh());$('q').oninput=()=>refresh();
+function modeUI(){const m=mode();$('gt_opts').style.display=m=='gt'?'':'none';$('in_opts').style.display=m=='input'?'':'none';
+  $('res_opts').style.display=m=='result'?'':'none';$('ver_row').style.display=m=='result'?'none':''}
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{modeUI();const keep=SHOW[cur]?.set;
+  if(mode()=='result')loadRuns(keep);else{refresh();const j=SHOW.findIndex(s=>s.set==keep);if(j>=0)load(j)}});
+// 학습 결과: 실험·결과 목록
+async function loadRuns(keep){RUNS=await fetch('/api/runs').then(r=>r.json());
+  $('r_run').innerHTML=RUNS.map((r,i)=>`<option value="${i}">${r.model}/${r.exp}</option>`).join('');
+  if(!RUNS.length){RES=[];refresh();msg.textContent='학습 결과가 없습니다 ({모델}/runs/LOG/*)';return}
+  $('r_run').value=RUNS.length-1;await onRun(keep)}
+async function onRun(keep){RUN=RUNS[+$('r_run').value];const src=RUN.sources;
+  $('r_src').innerHTML=src.map(x=>`<option value="${x.id}">${x.label}</option>`).join('');
+  const val=src.filter(x=>x.id.startsWith('val:'));$('r_ep').max=Math.max(val.length-1,0);
+  if(val.length){$('r_ep').value=val.length-1;$('r_src').value=val[val.length-1].id}
+  await loadResult(keep)}
+async function loadResult(keep){const id=$('r_src').value;if(!id){RES=[];refresh();return}
+  const val=RUN.sources.filter(x=>x.id.startsWith('val:')),k=val.findIndex(x=>x.id==id);
+  if(k>=0)$('r_ep').value=k;$('r_ep_lab').textContent=k>=0?`${+id.slice(4)} (${k+1}/${val.length})`:'평가 결과';
+  RES=await fetch(`/api/result?run=${encodeURIComponent(RUN.id)}&src=${encodeURIComponent(id)}`).then(r=>r.json());
+  refresh(keep??SHOW[cur]?.set)}
+$('r_run').onchange=()=>onRun();$('r_src').onchange=()=>loadResult();
+$('r_ep').oninput=()=>{const val=RUN.sources.filter(x=>x.id.startsWith('val:'));if(val[+$('r_ep').value]){$('r_src').value=val[+$('r_ep').value].id;loadResult()}};
+$('r_vis').onchange=()=>refresh(SHOW[cur]?.set);['r_showgt','r_showpred'].forEach(id=>$(id).onchange=()=>build(false));
 document.querySelectorAll('input[name=ver]').forEach(r=>r.onchange=()=>mode()=='gt'?build(false):load(cur,false));
 ['o_seed','o_n','o_rot'].forEach(id=>$(id).onchange=()=>load(cur,false));
 ['o_removed','o_upper','o_lower','o_normal','o_mesh','o_sel'].forEach(id=>$(id).onchange=()=>build(false));
@@ -160,13 +222,13 @@ addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'&&e.target.type!='che
   if(e.key=='ArrowRight'&&cur<SHOW.length-1)load(cur+1);if(e.key=='ArrowLeft'&&cur>0)load(cur-1)});
 (function a(){requestAnimationFrame(a);dl.position.copy(cam.position);ctl.update();R.render(S,cam)})();
 resize();
-// 주소 뒤 #으로 처음 화면 지정 (예: #set=set_0218&mode=input&ver=cut&gt=1&mesh=1&normal=1&seed=0&n=1024)
+// 주소 뒤 #으로 처음 화면 지정 (예: #set=set_0218&mode=input&ver=cut&gt=1&mesh=1&normal=1&seed=0&n=1024, mode=result)
 function applyHash(){const h=new URLSearchParams(location.hash.slice(1));
   if(h.get('mode'))document.querySelector(`input[name=mode][value=${h.get('mode')}]`).checked=true;
   if(h.get('ver'))document.querySelector(`input[name=ver][value=${h.get('ver')}]`).checked=true;
   for(const k of ['gt','side','sel','mesh','normal','removed','upper','lower'])if(h.has(k))$('o_'+k).checked=h.get(k)=='1';
   for(const k of ['seed','n','rot','split'])if(h.has(k))$(k=='split'?'f_split':'o_'+k).value=h.get(k);
-  $('gt_opts').style.display=mode()=='gt'?'':'none';$('in_opts').style.display=mode()=='gt'?'none':'';
-  if(h.get('set'))$('q').value=h.get('set')}
-fetch('/api/sets').then(r=>r.json()).then(d=>{ALL=d;applyHash();refresh()});
+  modeUI();if(h.get('set'))$('q').value=h.get('set')}
+fetch('/api/sets').then(r=>r.json()).then(d=>{ALL=d;IDX=Object.fromEntries(d.map(s=>[s.set,s]));applyHash();
+  if(mode()=='result')loadRuns();else refresh()});
 </script></body></html>
