@@ -8,6 +8,7 @@
 - 데이터: data/rpf/bite.hdf5 (RPF/make_bite_h5.py). 한 epoch = train 세트 × full·cut (6,838조각).
   턱당 --num_points점, 매번 무작위 전역 회전 + 상악만 추가 무작위 회전(anchor-free), 정규화 크기 ×U(0.75,1.25).
 - 시작 가중치: 공개 anchor-free 가중치 전체(인코더 + flow). 인코더도 같이 학습합니다.
+  --encoder_ckpt를 주면 인코더만 1단계(train_contact.py) 체크포인트로 바꿔서 시작합니다.
 - 최적화: AdamW(betas 0.95/0.999, weight decay 1e-6, upstream과 같음), 학습률 --lr에서 cosine으로 5%까지 감소,
   gradient clip 0.5, 16-bit 혼합 정밀도(--precision).
 - 검증: upstream 검증(Chamfer 등) 대신 bitedata.monitor.ValMonitor를 씁니다. BiTr와 같은 고정 자세·지표·텐서보드 이름이고
@@ -28,7 +29,8 @@ import sys
 import time
 from functools import partial
 
-from rpf_common import H5_PATH, PRETRAINED, RUNS_DIR, build_model, make_dataset_class, make_predict_batch, worker_init_fn
+from rpf_common import (H5_PATH, PRETRAINED, RUNS_DIR, build_model, load_stage1_encoder, make_dataset_class,
+                        make_predict_batch, worker_init_fn)
 
 import numpy as np
 import torch
@@ -42,6 +44,7 @@ def main():
     ap.add_argument('--runs_dir', default=RUNS_DIR)
     ap.add_argument('--h5', default=H5_PATH)
     ap.add_argument('--init_ckpt', default=PRETRAINED, help="시작 가중치 ('none'이면 무작위 초기화)")
+    ap.add_argument('--encoder_ckpt', default='', help='1단계(train_contact.py) 체크포인트: 인코더만 이것으로 시작')
     ap.add_argument('--resume', action='store_true', help='runs/saved_model/{exp}/last.ckpt에서 이어서')
     ap.add_argument('--epochs', type=int, default=100)
     ap.add_argument('--batch_size', type=int, default=8)
@@ -78,6 +81,9 @@ def main():
 
     L.seed_everything(a.seed, workers=True, verbose=False)
     model, _ = build_model(None if (a.resume or a.init_ckpt == 'none') else a.init_ckpt)
+    if a.encoder_ckpt and not a.resume:
+        n = load_stage1_encoder(model, a.encoder_ckpt)
+        log.info(f'인코더를 1단계 체크포인트로 바꿈: {a.encoder_ckpt} ({n}개 텐서)')
     model.optimizer = partial(torch.optim.AdamW, lr=a.lr, betas=(0.95, 0.999), weight_decay=1e-6, eps=1e-8)
     model.lr_scheduler = partial(torch.optim.lr_scheduler.CosineAnnealingLR, T_max=a.epochs, eta_min=a.lr * a.lr_min_ratio)
     n_param = sum(p.numel() for p in model.parameters())
@@ -99,7 +105,8 @@ def main():
     with open(os.path.join(log_dir, 'bite_config.json'), 'w', encoding='utf-8') as fp:
         json.dump(conf, fp, ensure_ascii=False, indent=1)
     log.info(f'RPF 파라미터 {n_param / 1e6:.1f}M, train 조각 {len(train_ds)}, epoch당 {len(dl)} step, '
-             f'val {len(monitor.sets)}세트, 시작 가중치 {"이어 학습 " + last_ck if a.resume else a.init_ckpt}')
+             f'val {len(monitor.sets)}세트, 시작 가중치 {"이어 학습 " + last_ck if a.resume else a.init_ckpt}'
+             f'{" + 인코더 " + a.encoder_ckpt if a.encoder_ckpt and not a.resume else ""}')
 
     best_path = os.path.join(ck_dir, 'best.json')
 

@@ -10,9 +10,11 @@
 | `upstream/` | 원본 clone (commit 9f076be, git 제외) |
 | `make_bite_h5.py` | `data/points/v1` → RPF HDF5 (`data/rpf/bite.hdf5`) |
 | `rpf_common.py` | 경로, 학습 데이터셋(`BiteH5Dataset`), 모델 만들기, bitedata 쌍 → RPF 입력, 예측 |
-| `train_bite.py` | 학습 래퍼 (공개 가중치에서 이어 학습, Lightning) |
+| `train_contact.py` | 1단계: 교합 접촉면 인식 사전학습 (인코더 + 겹침 head) |
+| `train_bite.py` | 2단계: flow 학습 래퍼 (공개 가중치에서 이어 학습, Lightning). `--encoder_ckpt`로 1단계 인코더 사용 |
 | `eval_bite.py` | 고정 자세 검증/테스트 평가 (공통 지표, mm). 답 K개 평가 지원 |
 | `check_bite.py` | 학습 전 검증: 데이터셋 재구성, 정답을 넣으면 오차 0인지 |
+| `check_contact.py` | 1단계 검증: 접촉 라벨과 점 순서, 공개 1단계 가중치 적재, 1단계 → 2단계 인코더 옮김 |
 | `env/` | `rpf` 환경 설치 스크립트와 정확한 버전 기록 |
 | `runs/` | 공개 가중치(`weights/`), 로그(`LOG/`), 체크포인트(`saved_model/`), 평가(`eval/`) (git 제외) |
 
@@ -78,6 +80,40 @@ setsid nohup /data1/hbcho/envs/rpf/bin/python -W ignore RPF/train_bite.py --exp_
 | 저장 | `runs/saved_model/{exp}/`: last.ckpt(매 epoch), best.ckpt(검증 RMSE 중앙값 최소), epoch_XXXX.ckpt(25마다), 각 1.1GB |
 
 조기 종료는 없습니다. 정한 epoch를 끝까지 돌고 best.ckpt를 따로 남깁니다.
+
+## 1단계: 교합 접촉면 사전학습 (선택)
+원본 RPF는 2단계로 학습합니다.
+1. **인코더 사전학습** (`RPF_base_pretrain`): PTv3 인코더 + 작은 head가 점마다 "조립하면 다른 부품과 맞닿는 점인가"를 맞힙니다 (BCE, 검증 F1).
+2. **flow 학습** (`RPF_base_main`): 1단계 인코더에서 시작해 DiT 속도장을 학습합니다.
+
+위 `bite_rpf`는 일반 물체로 1·2단계를 마친 공개 전체 가중치에서 2단계만 이어 학습한 것입니다.
+치아로 1단계부터 하려면:
+```bash
+P=/data1/hbcho/envs/rpf/bin/python
+~/miniconda3/envs/bite/bin/python GARF/make_contact_labels.py --workers 16 --stats   # 접촉 거리 (30초, GARF와 공용)
+HF_HOME=/data1/hbcho/tmp/hf_home $P -c "from huggingface_hub import hf_hub_download as d; \
+  d('gradient-spaces/Rectified-Point-Flow', 'RPF_base_pretrain_ep600.ckpt', local_dir='RPF/runs/weights')"   # 공개 1단계 (185MB)
+$P RPF/check_contact.py
+setsid nohup $P -W ignore RPF/train_contact.py --exp_name contact_rpf --epochs 200 --batch_size 32 > RPF/runs/contact_rpf.out 2>&1 < /dev/null &
+setsid nohup $P -W ignore RPF/train_bite.py --exp_name bite_rpf_c1_e200 --epochs 200 --val_every 10 --save_every 50 \
+    --encoder_ckpt RPF/runs/saved_model/contact_rpf/best.ckpt > RPF/runs/bite_rpf_c1_e200.out 2>&1 < /dev/null &
+```
+| 항목 | 1단계 `train_contact.py` |
+|---|---|
+| 모델 | upstream `PointCloudEncoder` 그대로 (PTv3 46.2M + LayerNorm + 64→16→1 head) |
+| 라벨 | 정답 교합에서 상대 턱 full 8,192점까지 2 mm 미만 → 1 (GARF 1단계와 같은 정의, `data/garf/contact_v1`). 비율 full 12.5%, cut 16.1% |
+| 시작 가중치 | 공개 `RPF_base_pretrain_ep600.ckpt` (인코더 + head). 그대로 쓰면 치아 접촉면 F1 0.12~0.15 |
+| 데이터·증강 | 2단계와 같음. 검증은 val 세트 × full·cut, 세트마다 난수 고정 (전역 회전 포함, 매번 같은 자세) |
+| 최적화 | AdamW lr 1e-4 (weight decay 1e-5) → cosine 5%, clip 1.0, 16-bit 혼합 정밀도 |
+| batch / 메모리 | 32 / 6 GB, step 약 0.17초 |
+| 저장 | `saved_model/{exp}/`: best.ckpt(검증 F1 최대), last.ckpt |
+
+- 원본과 다른 점은 라벨 하나입니다. 원본은 조립 점군에서 다른 부품까지 거리 ≤ 기준(정규화 단위)으로 그때그때 계산하고,
+  여기서는 저장된 거리(mm, 상대 턱 full 점 기준)를 씁니다. 그래서 크기 증강과 무관하게 2 mm입니다.
+  두 방식의 라벨은 98~99% 같습니다(`check_contact.py`).
+- 2단계에서 `--encoder_ckpt`를 주면 인코더 486개 텐서만 1단계 것으로 바꾸고, DiT는 공개 가중치에서 시작합니다. 인코더도 같이 학습합니다.
+- 참고: upstream README는 "2단계에서 인코더를 고정한다"고 쓰지만, 공개 전체 가중치의 인코더는 공개 1단계 인코더와 486개 텐서가 모두 다릅니다.
+  공개 모델도 2단계에서 인코더를 같이 학습했습니다(코드 기본값 `frozen_encoder=False`).
 
 ## 모니터링 (BiTr와 같음)
 - 텍스트: `runs/bite_rpf.out`, `runs/LOG/{exp}/log.txt`의 `[train]`, `[val]` 줄

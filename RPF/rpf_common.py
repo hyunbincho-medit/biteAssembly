@@ -21,6 +21,8 @@ UPSTREAM = os.path.join(HERE, 'upstream')
 RUNS_DIR = os.path.join(HERE, 'runs')
 H5_PATH = os.path.join(REPO_ROOT, 'data', 'rpf', 'bite.hdf5')
 PRETRAINED = os.path.join(RUNS_DIR, 'weights', 'RPF_base_full_anchorfree_ep2000.ckpt')
+PRETRAINED_ENC = os.path.join(RUNS_DIR, 'weights', 'RPF_base_pretrain_ep600.ckpt')   # 공개 1단계(겹침 예측) 인코더
+CONTACT_DIR = os.path.join(REPO_ROOT, 'data', 'garf', 'contact_v1')   # GARF/make_contact_labels.py (점별 상대 턱 거리 mm)
 for p in (HERE, REPO_ROOT, UPSTREAM):
     if p not in sys.path:
         sys.path.insert(0, p)
@@ -42,8 +44,11 @@ def make_dataset_class():
     from rectified_point_flow.data.transform import center_pcd, pad_data, rotate_pcd
 
     class BiteH5Dataset(PointCloudDataset):
+        """contact_dir를 주면 점마다 정답 교합에서 상대 턱까지 거리(contact_dist, mm)와 라벨(contact_label, < contact_mm)을 붙입니다.
+        fixed_seed를 주면 세트마다 난수를 고정하고 train처럼 전역 회전도 넣습니다(1단계 검증용: 매번 같은 자세)."""
         def __init__(self, split, data_path=H5_PATH, num_points_to_sample=5000, random_scale_range=None,
-                     limit_sets=0):
+                     limit_sets=0, contact_dir=None, contact_mm=2.0, fixed_seed=None):
+            self.contact_dir, self.contact_mm, self.fixed_seed = contact_dir, contact_mm, fixed_seed
             super().__init__(split=split, data_path=data_path, dataset_name='bite', anchor_free=True,
                              num_points_to_sample=num_points_to_sample, max_parts=MAX_PARTS,
                              random_scale_range=random_scale_range, multi_anchor=False)
@@ -54,14 +59,31 @@ def make_dataset_class():
                 self._h5_file.close()
                 self._h5_file = None
 
+        def __getitem__(self, index):
+            if self.fixed_seed is not None:
+                np.random.seed(self.fixed_seed + index)
+            return super().__getitem__(index)
+
+        def _load_from_h5(self, name, index):
+            data = super()._load_from_h5(name, index)
+            data['sample_idx'] = self._sample_idx          # 저장된 8,192점 중 고른 점 번호 (부품별)
+            return data
+
         def _sample_points(self, meshes):
-            pcs, pns = [], []
+            pcs, pns, self._sample_idx = [], [], []
             cnt = self.num_points_to_sample // len(meshes)
             for m in meshes:
                 idx = np.random.choice(len(m.vertices), cnt, replace=False)
                 pcs.append(np.asarray(m.vertices[idx]))
                 pns.append(np.asarray(m.vertex_normals[idx]))
+                self._sample_idx.append(idx)
             return pcs, pns, 0.05
+
+        def _contact_dist(self, data):
+            _, s, ver = data['name'].split('/')                 # bite/<세트>/<full|cut>
+            z = np.load(os.path.join(self.contact_dir, s + '.npz'))
+            return np.concatenate([z[f'{jaw}_{ver}_d'][idx].astype(np.float32)
+                                   for jaw, idx in zip(('lower', 'upper'), data['sample_idx'])])
 
         def _transform(self, data):
             """upstream _transform(anchor-free)과 같고, scale만 part_scale로 정합니다."""
@@ -75,13 +97,14 @@ def make_dataset_class():
             normals_gt = np.concatenate(pns_gt)
             pts_gt, _ = center_pcd(pts_gt)
             pts_gt = pts_gt / scale
-            if self.split == 'train':
+            if self.split == 'train' or self.fixed_seed is not None:
                 pts_gt, normals_gt, init_rot = rotate_pcd(pts_gt, normals_gt)
             else:
                 init_rot = np.eye(3)
             anchor = np.zeros(self.max_parts, bool)
             anchor[0] = True                                # 하악
             pts, normals = pts_gt.copy(), normals_gt.copy()
+            dist = self._contact_dist(data) if self.contact_dir else None
             rots, trans = [], []
             for i in range(n_parts):
                 st, ed = offsets[i], offsets[i + 1]
@@ -93,11 +116,13 @@ def make_dataset_class():
                 order = np.random.permutation(len(part))
                 pts[st:ed], normals[st:ed] = part[order], norms[order]
                 pts_gt[st:ed], normals_gt[st:ed] = pts_gt[st:ed][order], normals_gt[st:ed][order]
+                if dist is not None:
+                    dist[st:ed] = dist[st:ed][order]
                 rots.append(rot)
                 trans.append(t)
             anchor_mask = np.zeros(self.num_points_to_sample, bool)
             anchor_mask[offsets[0]:offsets[1]] = True
-            return {
+            out = {
                 'index': data['index'], 'name': data['name'], 'overlap_threshold': data['overlap_threshold'],
                 'dataset_name': self.dataset_name, 'num_parts': n_parts,
                 'pointclouds': pts.astype(np.float32), 'pointclouds_gt': pts_gt.astype(np.float32),
@@ -110,6 +135,10 @@ def make_dataset_class():
                 'anchor_parts': anchor, 'anchor_indices': anchor_mask,
                 'init_rotation': init_rot.astype(np.float32),
             }
+            if dist is not None:
+                out['contact_dist'] = dist
+                out['contact_label'] = (dist < self.contact_mm).astype(np.float32)
+            return out
 
     return BiteH5Dataset
 
@@ -136,6 +165,37 @@ def build_model(ckpt=PRETRAINED):
         if res.missing_keys or res.unexpected_keys:
             raise RuntimeError(f'체크포인트 키 불일치: missing {res.missing_keys[:5]}, unexpected {res.unexpected_keys[:5]}')
     return model, cfg
+
+
+def build_encoder(ckpt=PRETRAINED_ENC):
+    """1단계 모델: upstream 설정(RPF_base_pretrain) 그대로의 PTv3 인코더 + 겹침 예측 head.
+    정답 라벨만 바꿉니다. 원본은 조립 점군에서 다른 부품까지 거리 ≤ overlap_threshold(정규화 단위)로 그때그때 계산하고,
+    여기서는 데이터셋이 붙인 contact_label(정답 교합에서 상대 턱 full 점까지 < contact_mm, mm 단위)을 씁니다."""
+    from hydra import compose, initialize_config_dir
+    from hydra.utils import instantiate
+    from rectified_point_flow.utils.checkpoint import load_checkpoint_for_module
+    with initialize_config_dir(config_dir=os.path.join(UPSTREAM, 'config'), version_base='1.3'):
+        cfg = compose(config_name='RPF_base_pretrain', overrides=[f'data_root={os.path.dirname(H5_PATH)}'])
+    model = instantiate(cfg.model)
+    # upstream forward가 부르는 라벨 계산을 바꿔 끼움 (출력 순서 = batch의 (B, N) 점 순서, 원본 계산과 같음)
+    model._compute_overlap_points = lambda batch, point_data: batch['contact_label'].reshape(-1).long()
+    if ckpt:
+        res = load_checkpoint_for_module(model, ckpt)
+        if res.missing_keys or res.unexpected_keys:
+            raise RuntimeError(f'체크포인트 키 불일치: missing {res.missing_keys[:5]}, unexpected {res.unexpected_keys[:5]}')
+    return model, cfg
+
+
+def load_stage1_encoder(model, ckpt):
+    """1단계 체크포인트(Lightning)의 인코더 가중치를 2단계 모델(model.feature_extractor)에 넣습니다. 겹침 head는 버립니다."""
+    import torch
+    sd = torch.load(ckpt, map_location='cpu', weights_only=False)['state_dict']
+    enc = {k: v for k, v in sd.items() if k.startswith('encoder.')}
+    target = model.feature_extractor.state_dict()
+    if set(enc) != set(target):
+        raise RuntimeError(f'1단계 인코더 키 불일치: 빠짐 {sorted(set(target) - set(enc))[:5]}, 남음 {sorted(set(enc) - set(target))[:5]}')
+    model.feature_extractor.load_state_dict(enc, strict=True)
+    return len(enc)
 
 
 def pairs_to_batch(pairs, device='cuda'):
