@@ -1,0 +1,146 @@
+# GARF로 bite assembly 학습
+
+원본: [ai4ce/GARF](https://github.com/ai4ce/GARF) (ICCV 2025, "Learning Generalizable 3D Reassembly for Real-World Fractures").
+**라이선스가 GPL-3.0이라** 원본 코드는 이 레포에 복사하지 않고 `upstream/`에 clone해서 고치지 않고 씁니다(git 제외).
+이 폴더에는 원본을 import해서 쓰는 우리 래퍼만 있습니다.
+
+GARF는 두 단계로 학습합니다.
+1. **파단면 인식 사전학습**: PTv3 인코더가 조각마다 '다른 조각과 맞닿는 점'을 찾도록 학습합니다(dice loss).
+2. **SE(3) flow matching**: 인코더를 고정하고, 부품마다 자세(이동 3 + 회전)를 잡음에서 생성합니다.
+   denoiser는 점 단위 토큰을 쓰는 6층 transformer입니다. 기준 부품(anchor)은 정답 자세로 고정합니다. 기본은 20 step Euler입니다.
+
+bite에서는 하악이 기준 부품이고 상악이 움직이는 부품입니다. 1단계의 '파단면'은 **교합 접촉면**으로 바꿉니다. 정답 교합에서 상대 턱까지 2mm 이내인 점이 라벨 1입니다.
+
+## 폴더
+| 경로 | 내용 |
+|---|---|
+| `upstream/` | 원본 clone (commit 8c123c5, GPL-3.0, 고치지 않음, git 제외) |
+| `garf_common.py` | 경로, bitedata 쌍 → GARF 입력, 데이터셋, 모델 만들기, 생성 루프와 예측 |
+| `bite_models.py` | `BiteDenoiserFlowMatching`: 2단계에서 인코더를 eval로 고정 (아래 '원본과 다르게 하는 점' 2) |
+| `make_contact_labels.py` | 1단계용 점별 상대 턱 거리 → `data/garf/contact_v1/` |
+| `train_contact.py` | 1단계: 교합 접촉면 인식 사전학습 |
+| `train_bite.py` | 2단계: flow matching 학습 (BiTr·RPF와 같은 검증·지표) |
+| `eval_bite.py` | 고정 자세 검증/테스트 평가 (공통 지표, mm). 답 K개 평가 지원 |
+| `check_bite.py` | 학습 전 검증: 정답을 넣으면 오차 0, 공개 가중치 적재, flash/SDPA 일치, 손실 계산 |
+| `env/` | `garf` 환경 설치 스크립트와 정확한 버전 기록 |
+| `runs/` | 공개 가중치(`weights/`), 로그(`LOG/`), 체크포인트(`saved_model/`), 평가(`eval/`) (git 제외) |
+
+공통 데이터(점 추출, 분할, 자세, 지표)는 레포 루트의 `bitedata/`를 BiTr·RPF와 같이 씁니다.
+
+## 처음 준비 (47번 서버 기준)
+```bash
+cd /data1/hbcho/biteAssembly
+git clone https://github.com/ai4ce/GARF GARF/upstream && git -C GARF/upstream checkout 8c123c5
+~/miniconda3/envs/bite/bin/python -m bitedata.extract_points --workers 16      # 점·법선 (이미 있으면 생략)
+bash GARF/env/setup_garf_env.sh /data1/hbcho/envs/garf                         # garf 환경 (약 5분)
+~/miniconda3/envs/bite/bin/python GARF/make_contact_labels.py --workers 12 --stats   # 접촉 거리 (2분, 285MB)
+```
+공개 가중치는 원본 README의 Model Zoo(Google Drive)에서 받습니다. 둘 다 같은 구성입니다(ptv3 인코더 12.7M + denoiser 43.5M).
+```bash
+mkdir -p GARF/runs/weights && cd GARF/runs/weights
+/data1/hbcho/envs/garf/bin/gdown 1ZN0-Y2HaVe6zI7q4xUVVvhbSqKGbORfg     # GARF.ckpt (everyday+artifact+other, epoch 149)
+/data1/hbcho/envs/garf/bin/gdown 1owxt6JGhVcr_nNzqgYTjHbLM1nzLI_F0     # GARF_mini.ckpt (everyday, epoch 1499)
+```
+
+### `garf` 환경
+- 주요 버전: Python 3.12, torch 2.8.0+cu128, flash-attn 2.8.3, pytorch3d 0.7.8, spconv-cu126 2.3.8, torch-scatter 2.1.2, lightning 2.6.0, diffusers 0.36.0, peft 0.18.0
+- 정확한 버전: `env/pip_freeze.txt`, `env/conda_list.txt`
+- 원본 `uv.lock`의 버전을 pip로 설치합니다. 원본 pyproject가 레포에 없는 `third_party/craftsman`을 가리켜서 `uv sync`는 쓰지 않습니다.
+- wandb와 mitsuba는 설치하지 않습니다. 47번 드라이버(575, CUDA 12.9)에서 cu128 wheel이 그대로 돕니다.
+
+### 접촉 라벨 (`data/garf/contact_v1/{set}.npz`)
+- `{jaw}_{ver}_d`: 저장된 점 8,192개마다 정답 교합 상태에서 상대 턱 점(full 8,192개)까지 가장 가까운 거리(mm, float16)
+- 기준 거리별 라벨 1 비율(세트 중앙값, 상악·하악 비슷함):
+
+  | 버전 | <1mm | <2mm | <3mm |
+  |---|---|---|---|
+  | full | 5.7% | 12.5% | 18.5% |
+  | cut | 7.5% | 16.1% | 24.2% |
+
+- 2mm(공통 지표의 `near_mm`와 같음)를 씁니다. 원본의 파단면 비율과 비슷한 수준입니다.
+
+## 좌표 약속
+- 부품 0 = 하악(기준 부품), 부품 1 = 상악. 입력은 부품마다 자기 중심을 빼고 최대 좌표로 나눕니다. 그 scale도 모델 입력이며 원본과 같습니다.
+- 입력 점은 bitedata 입력을 그대로 씁니다: 턱마다 무작위 SO(3) 회전, ±10mm 이동, ÷50mm.
+- **조립 좌표계 = 중심을 뺀 하악 입력 좌표**입니다. 그래서 하악 자세는 항등입니다.
+  - 상악 정답은 `R_u = R_gt`, `t_u = R_gt c_u + t_gt − c_l`입니다.
+  - 예측은 `R = R_u`, `t = t_u + c_l − R_u c_u`로 bitedata 변환(상악 입력 → 하악 입력)으로 되돌립니다.
+  - 하악 입력이 매번 무작위로 회전하므로 조립 좌표계 방향도 매번 다릅니다. 정답이 입력에 드러나지 않습니다.
+- 예측할 때는 상악 정답 자리를 항등으로 채웁니다(`pair_to_sample(with_gt=False)`). 기준 부품인 하악의 자세만 씁니다.
+
+## 원본과 다르게 하는 점 (원본 코드는 그대로)
+1. **데이터:** 원본 Breaking Bad 데이터셋(HDF5 메쉬에서 점 뽑기) 대신 bitedata 점과 `sample_pair`를 씁니다.
+   - 턱마다 2,500점으로, 원본의 5,000점과 합이 같습니다.
+   - 부품 패딩은 20 대신 2입니다. 부품 수는 가중치와 무관합니다.
+2. **2단계에서 인코더를 eval로 고정:**
+   - 원본은 `__init__`에서 인코더를 eval로 두고 파라미터를 고정합니다.
+   - 그런데 Lightning `fit`이 `model.train()`을 부르면 인코더가 다시 학습 모드가 됩니다. BatchNorm 통계가 바뀌고 drop_path 0.3이 켜집니다.
+   - 원본 의도대로 `train()`을 부를 때마다 인코더를 eval로 되돌립니다(`bite_models.py`).
+3. **denoiser 주의 계산:** 원본 설정은 `use_flash_attn: False`(SDPA, 점×점 마스크)입니다. 우리는 flash-attn varlen 경로(`True`)를 씁니다.
+   두 경로는 같은 가중치이고 출력 차이가 fp16 수준(8.5e-4)임을 `check_bite.py`에서 확인했습니다. flash 경로가 메모리를 덜 씁니다.
+4. **생성 루프:** 원본 `test_step`과 같은 순서이고, 매 step 기준 부품을 정답 자세로 되돌립니다. 다른 점은 두 가지입니다.
+   - 상태를 float32로 유지합니다(원본 test는 half).
+   - 시작 잡음을 torch 난수로 만들어 seed로 고정합니다.
+5. **최적화:** 원본은 MultiStepLR, 1,500 epoch, 여러 GPU입니다. 우리는 cosine(5%까지), RTX 3090 한 장, batch 8입니다(아래 메모리).
+6. **검증과 로거:**
+   - 원본 검증(part accuracy, Chamfer) 대신 BiTr·RPF와 같은 `bitedata.monitor.ValMonitor`를 씁니다.
+   - wandb 대신 TensorBoard와 CSV를 씁니다(치과 데이터).
+
+## 학습 전 확인
+```bash
+P=/data1/hbcho/envs/garf/bin/python
+$P GARF/check_bite.py
+$P GARF/eval_bite.py --exp_name pretrained --ckpt public --subset val     # 공개 가중치 그대로 (출발점)
+```
+- 정답을 넣으면 조립 오차 4e-6mm, 평가 RMSE 1e-6mm입니다.
+- 접촉 라벨 1인 점의 상대 턱까지 거리는 중앙값 1.2mm, 라벨 0인 점은 8.8mm입니다.
+- 공개 가중치는 strict로 적재됩니다.
+- 공개 가중치 그대로(val 428세트):
+  - full: 회전 중앙값 154.6°, RMSE 중앙값 36.2mm
+  - cut: 회전 중앙값 155.7°, RMSE 중앙값 34.5mm
+  - RMSE<5mm는 0.2% / 0%입니다. 치아를 본 적이 없어 학습이 필요합니다.
+
+## 학습
+```bash
+cd /data1/hbcho/biteAssembly
+P=/data1/hbcho/envs/garf/bin/python
+# 1단계 (약 1시간, 6.9GB)
+setsid nohup $P -W ignore GARF/train_contact.py --exp_name contact_pub --epochs 100 --init_ckpt public \
+    > GARF/runs/contact_pub.out 2>&1 < /dev/null &
+# 2단계
+setsid nohup $P -W ignore GARF/train_bite.py --exp_name bite_garf_pub --feature_ckpt runs/saved_model/contact_pub/best.ckpt \
+    --init_ckpt public --epochs 150 --batch_size 8 > GARF/runs/bite_garf_pub.out 2>&1 < /dev/null &
+# 끊겼을 때: 같은 명령에 --resume
+```
+| 항목 | 1단계 `train_contact.py` | 2단계 `train_bite.py` |
+|---|---|---|
+| 모델 | FracSeg (PTv3 12.7M + 분할 head) | 인코더 고정 + denoiser 43.5M 학습 |
+| 시작 가중치 | `--init_ckpt public`(공개 GARF 인코더) / `none` | `--feature_ckpt` 1단계 best, `--init_ckpt public` / `none` |
+| 데이터 | train 3,419세트, 매번 새 자세, 컷 50%, 턱당 2,500점 | 같음 |
+| 최적화 | AdamW lr 1e-4 → cosine 5% | AdamW lr 1e-4, betas 0.95/0.999 → cosine 5% |
+| batch / 메모리 | 32 / 6.9GB, epoch 약 35초 | 8 / 11.8GB (16은 3090에서 메모리 부족) |
+| 검증 | 5 epoch마다 val 428세트(고정 자세): dice 손실, F1, 정밀도, 재현율 | epoch 0, 5 epoch마다, 마지막: `ValMonitor` (약 3분) |
+| 저장 | best.ckpt(검증 F1 최대), last.ckpt | best.ckpt(검증 RMSE 중앙값 최소), last.ckpt, epoch_XXXX.ckpt(50마다) |
+
+## 모니터링 (BiTr·RPF와 같음)
+- 텍스트: `runs/*.out`, `runs/LOG/{exp}/log.txt`의 `[train]`, `[val]` 줄
+- TensorBoard (`runs/LOG/{exp}`):
+  - 1단계: `train/*`, `val/coarse_seg_*`, `sys/*`
+  - 2단계: `train_epoch/loss`, `sys/*`, `val_mm/*`, `val_success/*`, `val_occlusion/*`, `val_full/*`, `val_cut/*`
+- 3D 뷰어 '학습 결과' 모드: run 목록에 `GARF/{exp}`가 나옵니다 (`pred/val_epoch_XXXX.csv`).
+```bash
+# 47번
+setsid nohup /data1/hbcho/envs/garf/bin/tensorboard --logdir GARF/runs/LOG --port 6007 --host 127.0.0.1 > GARF/runs/tensorboard.out 2>&1 &
+# PC (BiTr 텐서보드 6006, 뷰어 8765와 함께)
+ssh -N -L 6007:127.0.0.1:6007 -L 8765:127.0.0.1:8765 hbcho@10.100.16.47
+# 브라우저: http://localhost:6007 (지표), http://localhost:8765 → '학습 결과'
+```
+
+## 평가
+```bash
+P=/data1/hbcho/envs/garf/bin/python
+$P GARF/eval_bite.py --exp_name bite_garf_pub --subset test                   # best.ckpt, full·cut
+$P GARF/eval_bite.py --exp_name bite_garf_pub --subset test --n_samples 5     # 답 5개: rmse_best(정답을 알 때 상한), spread(답끼리 퍼짐)
+$P GARF/eval_bite.py --exp_name bite_garf_pub --subset test --one_step_init --tag _osi   # 원본 eval.sh의 one-step 초기화
+```
+결과: `runs/eval/{exp}_{subset}_{full|cut}.csv`, `{exp}_{subset}_summary.json`. 뷰어 '학습 결과' 모드에서도 볼 수 있습니다.
