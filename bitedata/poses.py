@@ -81,6 +81,7 @@ def sample_pair(z, rng, num_points, cut_prob=0.5, rot_mode='so3', max_deg=15.0, 
                      rot_mode=rot_mode, max_deg=max_deg, trans_mm=trans_mm, scale=scale)
     pair['ver'] = ver
     pair['cut'] = ver == 'cut'
+    pair['ref_idx'], pair['src_idx'] = ir, is_   # 저장된 점에서 고른 번호 (점별 부가 정보를 맞출 때)
     return pair
 
 
