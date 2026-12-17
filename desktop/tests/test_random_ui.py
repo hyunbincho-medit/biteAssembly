@@ -109,6 +109,51 @@ def test_pose_workflow(window, qtbot):
     assert w.state.reference is None and w.state.trial is None
 
 
+@pytest.mark.parametrize("randomized", [False, True])
+def test_original_keeps_ai_position(window, qtbot, tmp_path, randomized):
+    w = window
+    original = next(b for b in w.edit.findChildren(QPushButton) if b.text() == "원본")
+    original.click()
+    assert not w.reset_ai.isEnabled()
+    if randomized:
+        w.random_panel.mark.click()
+        w.random_panel.fixed.click()
+        w.random_panel.apply.click()
+    w.align_button.click()
+    qtbot.waitUntil(lambda: not w.busy, timeout=30000)
+    aligned = w.state
+    assert aligned.ai is not None
+    w.entries[1].setValue(2)
+    w.apply_button.click()
+    modified = w.pose.copy()
+    original.click()
+    assert w.reset_ai.isEnabled()
+    np.testing.assert_array_equal(w.pose, np.eye(4))
+    np.testing.assert_array_equal(w.state.lower, aligned.lower)
+    assert w.state.reference is aligned.reference and w.state.trial is aligned.trial
+    w.undo.click()
+    np.testing.assert_array_equal(w.pose, modified)
+    w.redo.click()
+    np.testing.assert_array_equal(w.pose, np.eye(4))
+
+    saved = []
+    w.saved = saved.append
+    w.save_to(tmp_path)
+    qtbot.waitUntil(lambda: not w.busy, timeout=10000)
+    data = json.loads((saved[0] / "transform.json").read_text(encoding="utf8"))
+    np.testing.assert_array_equal(data["alignment"], np.eye(4))
+    np.testing.assert_array_equal(data["ai"], aligned.ai)
+    np.testing.assert_array_equal(data["ai_input_upper"], aligned.ai_input)
+    np.testing.assert_array_equal(data["ai_correction"], aligned.correction)
+    assert data["ai_seconds"] == aligned.seconds
+    w.reset_ai.click()
+    np.testing.assert_array_equal(matrix(w.view.actors[0]), aligned.ai)
+    np.testing.assert_array_equal(matrix(w.view.actors[1]), aligned.lower)
+    assert len(w.engine.calls) == 1
+    w.loaded([pair()[0]])
+    assert not w.reset_ai.isEnabled()
+
+
 def test_batch_and_cancel(window, qtbot, tmp_path):
     w = window
     p = w.random_panel

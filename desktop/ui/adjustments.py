@@ -33,12 +33,16 @@ class Adjustments(Analysis):
         self.handle.toggled.connect(lambda active: self.view.fit() if active else None)
         self.view.changed.connect(self.preview)
         self.view.committed.connect(self.commit)
-        self.reset_ai = button("AI 위치", lambda: self.commit(self.ai))
+        original = button("원본", lambda: self.restore_upper(np.eye(4)))
+        original.setToolTip(
+            "상악만 불러온 위치로 되돌립니다. AI 정렬 결과는 유지됩니다."
+        )
+        self.reset_ai = button("AI 위치", lambda: self.restore_upper(self.ai))
         row(
             group,
             self.handle,
             None,
-            button("원본", self.restore_original),
+            original,
             self.reset_ai,
         )
         self.entries = []
@@ -147,6 +151,10 @@ class Adjustments(Analysis):
 
     def restore_original(self):
         self.record(PoseState(), fit=True)
+
+    def restore_upper(self, pose: np.ndarray) -> None:
+        self.commit(pose)
+        self.view.fit()
 
     def commit(self, t):
         if not np.array_equal(t, self.pose):
