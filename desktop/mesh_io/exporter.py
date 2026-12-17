@@ -1,9 +1,13 @@
 import json
 import tempfile
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 import trimesh
+
+from core.evaluation import Geometry, evaluation
+from core.session import PoseState
 
 from . import Mesh
 
@@ -13,8 +17,8 @@ def export_files(
     ext: str,
     lower: Mesh,
     upper: Mesh,
-    pose: np.ndarray,
-    ai: np.ndarray | None,
+    pose: np.ndarray | PoseState,
+    ai: np.ndarray | None = None,
 ) -> Path:
     if ext not in ("ply", "stl"):
         raise ValueError("저장 형식은 STL 또는 PLY입니다.")
@@ -29,17 +33,35 @@ def export_files(
             "initial": m.initial.tolist(),
         }
 
+    state = pose if isinstance(pose, PoseState) else PoseState(upper=pose, ai=ai)
+    pose, ai = state.upper, state.ai
+    lower_final = state.lower @ lower.initial
+    base = (
+        state.trial.start.upper
+        if state.trial
+        else (state.reference.upper if state.reference else np.eye(4))
+    )
     info = {
         "unit": "mm",
         "vectors": "column",
-        "frame": "loaded mandible",
+        "frame": "loaded mandible"
+        if np.array_equal(state.lower, np.eye(4))
+        else "display",
+        "mandible_alignment": state.lower,
+        "random": asdict(state.trial) if state.trial else None,
+        "ai_input_upper": state.ai_input,
+        "ai_correction": state.correction,
+        "ai_seconds": state.seconds,
+        "evaluation": evaluation(state, Geometry.from_points(upper.pair()[0]))
+        if state.reference
+        else None,
         "lower": description(lower),
         "upper": description(upper),
         "ai": None if ai is None else ai.tolist(),
-        "manual": (pose @ np.linalg.inv(ai if ai is not None else np.eye(4))).tolist(),
+        "manual": (pose @ np.linalg.inv(ai if ai is not None else base)).tolist(),
         "alignment": pose.tolist(),
         "final": (pose @ upper.initial).tolist(),
-        "mandible_final": lower.initial.tolist(),
+        "mandible_final": lower_final.tolist(),
         "model": None
         if ai is None
         else {
@@ -56,13 +78,19 @@ def export_files(
         staging = Path(tmp) / "pair"
         staging.mkdir()
         for label, m, t in [
-            ("mandible", lower, lower.initial),
+            ("mandible", lower, lower_final),
             ("maxilla_aligned", upper, pose @ upper.initial),
         ]:
             mesh = trimesh.Trimesh(m.points(t), m.faces, process=False)
             (staging / f"{label}.{ext}").write_bytes(mesh.export(file_type=ext))
         (staging / "transform.json").write_text(
-            json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False),
+            json.dumps(
+                info,
+                ensure_ascii=False,
+                indent=2,
+                allow_nan=False,
+                default=lambda a: a.tolist(),
+            ),
             encoding="utf8",
         )
         for i in range(10000):

@@ -22,10 +22,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.session import PoseState
 from mesh_io import Mesh, load
 from visualization.viewer import VIEWS, Viewer
 
 from .adjustments import Adjustments
+from .random_panel import add_panel
 from .style import STYLE
 
 JAWS = ("상악   Maxilla", "하악   Mandible")
@@ -87,7 +89,7 @@ def row(layout, *items):
 class MainWindow(Adjustments, QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Bite Alignment    |    연구용")
+        self.setWindowTitle("Bite Alignment 1.1.0    |    연구용")
         self.resize(1400, 900)
         self.setMinimumSize(960, 660)
         self.setStyleSheet(STYLE)
@@ -95,8 +97,7 @@ class MainWindow(Adjustments, QMainWindow):
         self.meshes: list[Mesh | None] = [None, None]
         self.jobs = set()
         self.busy = False
-        self.pose = np.eye(4)
-        self.ai = None
+        self.state = PoseState()
         base = QWidget()
         self.setCentralWidget(base)
         layout = QVBoxLayout(base)
@@ -120,7 +121,7 @@ class MainWindow(Adjustments, QMainWindow):
         top.addWidget(button("전체 보기  F", self.view.fit))
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFixedWidth(375)
+        scroll.setFixedWidth(410)
         side = QWidget()
         side.setObjectName("side")
         scroll.setWidget(side)
@@ -319,6 +320,7 @@ class MainWindow(Adjustments, QMainWindow):
     def controls(self, top):
         from PySide6.QtWidgets import QComboBox
 
+        self.random_panel = add_panel(self)
         self.engine = None
         self.cancelled = False
         self.align_group = self.group("02    AI 교합 정렬")
@@ -328,7 +330,8 @@ class MainWindow(Adjustments, QMainWindow):
         self.align_button.setObjectName("primary")
         self.cancel = button("취소", self.cancel_align)
         self.cancel.hide()
-        row(self.align_group, self.device, self.align_button, self.cancel)
+        self.statusBar().addPermanentWidget(self.cancel)
+        row(self.align_group, self.device, self.align_button)
         self.extra_controls(top)
 
     def cancel_align(self):
@@ -340,6 +343,13 @@ class MainWindow(Adjustments, QMainWindow):
         if self.busy or not all(self.meshes):
             return
         upper, lower = self.meshes
+        state = self.state
+        self.start_inference(
+            lambda engine, report: state.infer(engine, upper, lower, report),
+            self.aligned,
+        )
+
+    def start_inference(self, compute, callback):
         mode = "auto" if self.device.currentIndex() == 0 else "cpu"
         self.cancelled = False
         self.cancel.show()
@@ -357,20 +367,19 @@ class MainWindow(Adjustments, QMainWindow):
                 if self.engine is None or self.mode != mode:
                     self.engine = Engine(mode)
                     self.mode = mode
-                return self.engine.align(lower.pair(), upper.pair(), report)
+                return compute(self.engine, report)
             except Cancelled:
                 return None
 
-        self.start("GARF 모델 준비 중", run, self.aligned)
+        self.start("GARF 모델 준비 중", run, callback)
 
-    def aligned(self, t):
-        if t is None or self.cancelled:
+    def aligned(self, result):
+        if result is None or self.cancelled:
             self.statusBar().showMessage("정렬을 취소했습니다. 기존 위치를 유지합니다.")
             return
-        self.commit(t, t)
-        self.view.fit()
+        self.record(result, fit=True)
         self.statusBar().showMessage(
-            f"AI 정렬 완료  ·  {self.engine.device.upper()}  ·  접촉 상태를 확인하세요."
+            f"AI 정렬 완료  ·  {self.engine.device.upper()}  ·  {result.seconds:.2f}초  ·  접촉 상태를 확인하세요."
         )
 
     def refresh(self):
@@ -383,4 +392,5 @@ class MainWindow(Adjustments, QMainWindow):
         for b in self.opens:
             b.setEnabled(not self.busy)
 
+        self.random_panel.setEnabled(self.align_button.isEnabled())
         self.edit_state()

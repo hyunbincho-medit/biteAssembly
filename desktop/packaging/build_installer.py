@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "dist" / "BiteAlignment"
+SOURCE = ROOT / "dist" / "1.1.0" / "BiteAlignment"
 SCRIPT = ROOT / "packaging" / "BiteAlignment.iss"
 OUTPUT = ROOT / "installer"
 
@@ -75,11 +75,11 @@ def checksums(output: Path, base: str) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--version", default="1.1.0")
     parser.add_argument("--split", action="store_true", help="Use 2 GB data slices")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
-        parser.error("Use a version such as 1.0.0")
+        parser.error("Use a version such as 1.1.0")
     check_source(SOURCE)
     base = "BiteAlignment_Setup_v" + args.version
     if (OUTPUT / (base + ".exe")).exists() or list(OUTPUT.glob(base + "-*.bin")):

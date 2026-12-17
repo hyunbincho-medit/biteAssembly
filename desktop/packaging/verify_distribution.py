@@ -71,4 +71,4 @@ def verify(source: Path) -> None:
 
 
 if __name__ == "__main__":
-    verify(Path(__file__).resolve().parents[1] / "dist/BiteAlignment")
+    verify(Path(__file__).resolve().parents[1] / "dist/1.1.0/BiteAlignment")

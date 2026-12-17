@@ -5,11 +5,11 @@ QScrollArea { border: none; }
 #header, QGroupBox { background:#192331; }
 QGroupBox {border:1px solid #2c3b4e; border-radius:10px; margin-top:14px; padding:14px 8px 7px; }
 QGroupBox::title {subcontrol-origin:margin; left:12px; top:1px; color:#90c5ff; font-weight:bold;}
-QPushButton,QComboBox,QDoubleSpinBox { border:1px solid #35465c; border-radius:5px;
+QPushButton,QComboBox,QSpinBox,QDoubleSpinBox { border:1px solid #35465c; border-radius:5px;
 background:#222f40; padding:5px 7px; min-height:20px; }
-QDoubleSpinBox { padding:3px; background:#101a28;}
+QSpinBox,QDoubleSpinBox { padding:3px; background:#101a28;}
 QPushButton:hover, QPushButton:checked {background:#314c70; border-color:#639fe7;}
-QPushButton:disabled,QComboBox:disabled,QDoubleSpinBox:disabled {color:#758296;background:#192331;}
+QPushButton:disabled,QComboBox:disabled,QSpinBox:disabled,QDoubleSpinBox:disabled {color:#758296;background:#192331;}
 QPushButton#primary:enabled {background:#246ce0; border-color:#498fff; font-weight:bold; min-height:29px;}
 QPushButton#primary:hover {background:#367df1;}
 QLabel#brand {font: bold 15pt 'Segoe UI'; color:#f4f8ff; padding: 4px 12px;}

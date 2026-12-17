@@ -33,7 +33,7 @@ def build() -> None:
         "--workpath",
         str(ROOT / "build"),
         "--distpath",
-        str(ROOT / "dist"),
+        str(ROOT / "dist" / "1.1.0"),
         "--paths",
         str(ROOT.parent),
         "--name",
@@ -62,7 +62,7 @@ def build() -> None:
     ):
         args.extend(["--exclude-module", module])
     subprocess.run(args + ["main.py"], cwd=ROOT, check=True)
-    out = ROOT / "dist" / name
+    out = ROOT / "dist" / "1.1.0" / name
     (out / "weights").mkdir(exist_ok=True)
     shutil.copy2(weights, out / "weights" / weights.name)
     from stage import stage

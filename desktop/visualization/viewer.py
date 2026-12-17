@@ -59,6 +59,12 @@ class Viewer(QVTKRenderWindowInteractor):
         self.marker.InteractiveOff()
         self.actors = [None, None]
         self.matrix = np.eye(4)
+        self.ghost = vtkActor()
+        self.ghost.PickableOff()
+        self.ghost.GetProperty().SetColor(0.24, 0.91, 0.63)
+        self.ghost.GetProperty().SetOpacity(0.35)
+        self.ghost.VisibilityOff()
+        r.AddActor(self.ghost)
         self.bar = vtkScalarBarActor()
         self.bar.SetTitle("mm")
         self.bar.SetNumberOfLabels(6)
@@ -95,6 +101,12 @@ class Viewer(QVTKRenderWindowInteractor):
         mapper = vtkPolyDataMapper()
         mapper.SetInputData(normals.GetOutput())
         mapper.ScalarVisibilityOff()
+        if index == 0:
+            overlay = vtkPolyDataMapper()
+            overlay.SetInputData(normals.GetOutput())
+            overlay.ScalarVisibilityOff()
+            self.ghost.SetMapper(overlay)
+            self.ghost.VisibilityOff()
         self.actors[index] = actor = vtkActor()
         actor.SetMapper(mapper)
         prop = actor.GetProperty()
@@ -107,12 +119,23 @@ class Viewer(QVTKRenderWindowInteractor):
         self.empty.VisibilityOff()
         self.fit()
 
-    def pose(self, t: np.ndarray) -> None:
+    @staticmethod
+    def set_matrix(actor: vtkActor, t: np.ndarray) -> None:
+        m = vtkMatrix4x4()
+        m.DeepCopy(t.ravel())
+        actor.SetUserMatrix(m)
+
+    def reference(self, target: np.ndarray | None) -> None:
+        if target is not None:
+            self.set_matrix(self.ghost, target)
+        self.ghost.SetVisibility(target is not None)
+        self.draw()
+
+    def pose(self, t: np.ndarray, lower: np.ndarray) -> None:
         self.matrix = t.copy()
-        if self.actors[0]:
-            m = vtkMatrix4x4()
-            m.DeepCopy(t.ravel())
-            self.actors[0].SetUserMatrix(m)
+        for actor, matrix in zip(self.actors, (t, lower)):
+            if actor:
+                self.set_matrix(actor, matrix)
         if self.gizmo:
             self.gizmo.update(t)
         self.draw()

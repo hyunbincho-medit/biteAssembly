@@ -1,6 +1,10 @@
+from dataclasses import replace
+
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLabel
 
+from core.evaluation import Geometry
+from core.session import PoseState
 from core.transforms import adjust
 from visualization.gizmo import Gizmo
 
@@ -34,7 +38,7 @@ class Adjustments(Analysis):
             group,
             self.handle,
             None,
-            button("원본", lambda: self.commit(np.eye(4))),
+            button("원본", self.restore_original),
             self.reset_ai,
         )
         self.entries = []
@@ -75,7 +79,8 @@ class Adjustments(Analysis):
     def reset_session(self):
         self.history = []
         self.cursor = -1
-        self.ai = None
+        self.random_panel.overlay.setChecked(False)
+        self.random_panel.summary.hide()
         if self.view.gizmo:
             self.view.gizmo.remove()
             self.view.gizmo = None
@@ -84,7 +89,12 @@ class Adjustments(Analysis):
             self.view.gizmo = Gizmo(
                 self.view, v.mean(0), np.ptp(v, axis=0).max() * 0.66
             )
-        self.commit(np.eye(4))
+        if all(self.meshes):
+            self.geometry = Geometry.from_points(v)
+            self.centers = np.array(
+                [self.geometry.center, self.meshes[1].pair()[0].mean(0)]
+            )
+        self.record(PoseState())
 
     def toggle_handles(self):
         g = self.view.gizmo
@@ -119,22 +129,51 @@ class Adjustments(Analysis):
 
     def preview(self, t):
         self.view.clear_map()
-        self.view.pose(t)
+        self.view.pose(t, self.state.lower)
 
-    def commit(self, t, ai=None):
-        if ai is None:
-            ai = self.ai
-        if self.cursor < 0 or not np.array_equal(t, self.pose) or ai is not self.ai:
-            self.history = self.history[: self.cursor + 1] + [(t.copy(), ai)]
-            self.cursor += 1
+    @property
+    def pose(self):
+        return self.state.upper
+
+    @property
+    def ai(self):
+        return self.state.ai
+
+    def show_reference(self):
+        visible = (
+            self.random_panel.overlay.isChecked() and self.state.reference is not None
+        )
+        self.view.reference(self.state.target() if visible else None)
+
+    def restore_original(self):
+        self.record(PoseState(), fit=True)
+
+    def commit(self, t):
+        if not np.array_equal(t, self.pose):
+            self.record(replace(self.state, upper=t.copy()))
+        else:
+            self.clear_numeric()
+
+    def record(self, state: PoseState, fit: bool = False):
+        self.history[self.cursor + 1 :] = [state]
+        self.cursor += 1
         self.travel(0)
+        if fit:
+            self.view.fit()
 
     def travel(self, n):
         if (n and self.busy) or not 0 <= self.cursor + n < len(self.history):
             return
         self.cursor += n
-        self.pose, self.ai = self.history[self.cursor]
+        previous = self.state
+        self.state = self.history[self.cursor]
+        if previous.reference is not self.state.reference:
+            self.random_panel.summary.hide()
+        self.random_panel.sync(self.state)
+        self.show_reference()
         self.clear_numeric()
+        if n and (previous.trial is not self.state.trial or previous.ai is not self.ai):
+            self.view.fit()
 
     def edit_state(self):
         ready = not self.busy and all(self.meshes) and not self.pending()

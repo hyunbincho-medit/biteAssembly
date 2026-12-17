@@ -2,9 +2,9 @@
 #define Product "Bite Alignment"
 #define Program "BiteAlignment.exe"
 #ifndef ReleaseVersion
-  #define ReleaseVersion "1.0.0"
+  #define ReleaseVersion "1.1.0"
 #endif
-#define SourceRoot "..\dist\BiteAlignment"
+#define SourceRoot "..\dist\1.1.0\BiteAlignment"
 
 [Setup]
 AppId=BiteAlignment.Research

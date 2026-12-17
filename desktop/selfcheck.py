@@ -29,16 +29,27 @@ def verify(window, cpu: bool) -> dict:
         window.loaded(list(enumerate(meshes)))
         upper, lower = meshes
         engine = Engine("cpu" if cpu else "auto")
-        t = engine.align(lower.pair(), upper.pair())
+        panel = window.random_panel
+        panel.mark_reference()
+        panel.fixed.setChecked(True)
+        panel.randomize()
+        panel.overlay.setChecked(True)
+        state = window.state.infer(engine, upper, lower, lambda *_: None)
+        t = state.upper
         if not np.allclose(t[:3, :3].T @ t[:3, :3], np.eye(3), atol=1e-5):
             raise RuntimeError("Rotation failed")
-        window.commit(t, t)
-        gap = distance(upper.points(t), lower.vertices, lower.faces)
+        window.record(state)
+        gap = distance(upper.points(t), lower.points(state.lower), lower.faces)
         window.view.color(0, gap, 0, 1)
         window.view.fit()
-        result = export_files(root, "ply", lower, upper, t, t)
+        result = export_files(root, "ply", lower, upper, state)
+        data = json.loads((result / "transform.json").read_text(encoding="utf8"))
+        if data["random"]["seed"] != 0 or not np.allclose(
+            data["mandible_final"], state.lower
+        ):
+            raise RuntimeError("Random pose export failed")
         if not np.allclose(
-            json.loads((result / "transform.json").read_text(encoding="utf8"))["final"],
+            data["final"],
             t,
         ):
             raise RuntimeError("Matrix export failed")

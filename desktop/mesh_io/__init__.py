@@ -30,8 +30,9 @@ class Mesh:
     def points(self, transform: np.ndarray) -> np.ndarray:
         return self.vertices @ transform[:3, :3].T + transform[:3, 3]
 
-    def pair(self) -> tuple[np.ndarray, np.ndarray]:
-        return self.points(self.initial), self.faces
+    def pair(self, pose: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+        matrix = self.initial if pose is None else pose @ self.initial
+        return self.points(matrix), self.faces
 
 
 class Loader(ABC):

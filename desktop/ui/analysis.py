@@ -65,10 +65,10 @@ class Analysis:
             return
         index = self.side.currentIndex()
         upper, lower = self.meshes
-        pose = self.pose.copy()
+        state = self.state
 
         def run(job):
-            points = [upper.points(pose @ upper.initial), lower.points(lower.initial)]
+            points = [upper.pair(state.upper)[0], lower.pair(state.lower)[0]]
             return distance(
                 points[index], points[1 - index], [lower, upper][index].faces
             )
@@ -97,8 +97,7 @@ class Analysis:
             self.format.currentText().lower(),
             lower,
             upper,
-            self.pose,
-            self.ai,
+            self.state,
         )
         self.start("정렬 결과 저장 중", lambda job: export_files(*args), self.saved)
 

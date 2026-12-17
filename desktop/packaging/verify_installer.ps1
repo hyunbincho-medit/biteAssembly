@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.1.0',
     [switch]$Reinstall
 )
 
@@ -60,7 +60,7 @@ try {
         if (-not (Test-Registration)) { throw 'Reinstallation changed the install location' }
         Write-Output 'Same-version reinstall OK'
     }
-    $source = Join-Path $root 'dist\BiteAlignment'
+    $source = Join-Path $root 'dist\1.1.0\BiteAlignment'
     $files = @(Get-ChildItem -LiteralPath $source -File -Recurse)
     foreach ($file in $files) {
         if ($file.Extension -in '.pyo', '.pyc') { continue }
