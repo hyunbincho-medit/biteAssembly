@@ -16,11 +16,12 @@ bite에서는 하악이 기준 부품이고 상악이 움직이는 부품입니�
 |---|---|
 | `upstream/` | 원본 clone (commit 8c123c5, GPL-3.0, 고치지 않음, git 제외) |
 | `garf_common.py` | 경로, bitedata 쌍 → GARF 입력, 데이터셋, 모델 만들기, 생성 루프와 예측 |
-| `bite_models.py` | `BiteDenoiserFlowMatching`: 2단계에서 인코더를 eval로 고정 (아래 '원본과 다르게 하는 점' 2) |
+| `bite_models.py` | `BiteDenoiserFlowMatching`: 2단계에서 인코더를 eval로 고정 (아래 '원본과 다르게 하는 점' 2). 선택: 인코더 가중치도 학습 |
 | `make_contact_labels.py` | 1단계용 점별 상대 턱 거리 → `data/garf/contact_v1/` |
 | `train_contact.py` | 1단계: 교합 접촉면 인식 사전학습 |
 | `train_bite.py` | 2단계: flow matching 학습 (BiTr·RPF와 같은 검증·지표) |
 | `eval_bite.py` | 고정 자세 검증/테스트 평가 (공통 지표, mm). 답 K개 평가 지원 |
+| `infer_study.py` | 추론 방식 비교 (학습 없음): 첫 단계 초기화 × 생성 단계 수 × 답 고르기 |
 | `check_bite.py` | 학습 전 검증: 정답을 넣으면 오차 0, 공개 가중치 적재, flash/SDPA 일치, 손실 계산 |
 | `env/` | `garf` 환경 설치 스크립트와 정확한 버전 기록 |
 | `runs/` | 공개 가중치(`weights/`), 로그(`LOG/`), 체크포인트(`saved_model/`), 평가(`eval/`) (git 제외) |
@@ -122,6 +123,19 @@ setsid nohup $P -W ignore GARF/train_bite.py --exp_name bite_garf_pub --feature_
 | 검증 | 5 epoch마다 val 428세트(고정 자세): dice 손실, F1, 정밀도, 재현율 | epoch 0, 5 epoch마다, 마지막: `ValMonitor` (약 3분) |
 | 저장 | best.ckpt(검증 F1 최대), last.ckpt | best.ckpt(검증 RMSE 중앙값 최소), last.ckpt, epoch_XXXX.ckpt(50마다) |
 
+### 2단계 이어서 학습하기, 인코더도 학습하기 (`bite_garf_pub_ft`, 46번 RTX 4090)
+`bite_garf_pub`은 인코더를 고정한 채 150 epoch 학습했고, 검증 곡선이 끝까지 좋아지고 있었습니다(best epoch 144, 검증 RMSE 중앙값 1.94mm).
+그 best에서 이어서 인코더까지 학습합니다.
+```bash
+setsid nohup $P -W ignore GARF/train_bite.py --exp_name bite_garf_pub_ft --init_ckpt runs/saved_model/bite_garf_pub/best.ckpt \
+    --epochs 150 --batch_size 8 --lr 5e-5 --encoder_lr_ratio 0.1 > GARF/runs/bite_garf_pub_ft.out 2>&1 < /dev/null &
+```
+- `--init_ckpt`에 우리 2단계 체크포인트를 주고 `--feature_ckpt`를 빼면 인코더도 그 체크포인트 값으로 시작합니다.
+- `--encoder_lr_ratio r`: 인코더 가중치도 학습합니다(학습률 lr × r). 인코더는 계속 eval 모드라서 BatchNorm 통계와 drop_path는
+  고정일 때와 같고 가중치만 바뀝니다. 학습률 그룹이 둘이라 cosine은 비율로 줄입니다(두 그룹 모두 시작값의 5%까지).
+  이어 학습(`--resume`)하면 저장된 값을 씁니다. 옵션을 빼면 이전과 똑같이 인코더를 고정합니다.
+- 4090: epoch 약 136초, GPU 최대 13.7GB. 46번에는 47번의 `garf` 환경을 같은 경로로 복사해 씁니다(torch 2.8 + cu128, 드라이버 575).
+
 ## 모니터링 (BiTr·RPF와 같음)
 - 텍스트: `runs/*.out`, `runs/LOG/{exp}/log.txt`의 `[train]`, `[val]` 줄
 - TensorBoard (`runs/LOG/{exp}`):
@@ -144,3 +158,14 @@ $P GARF/eval_bite.py --exp_name bite_garf_pub --subset test --n_samples 5     # 
 $P GARF/eval_bite.py --exp_name bite_garf_pub --subset test --one_step_init --tag _osi   # 원본 eval.sh의 one-step 초기화
 ```
 결과: `runs/eval/{exp}_{subset}_{full|cut}.csv`, `{exp}_{subset}_summary.json`. 뷰어 '학습 결과' 모드에서도 볼 수 있습니다.
+
+### 추론 방식 비교 (`infer_study.py`, 학습 없음)
+```bash
+$P GARF/infer_study.py --exp_name bite_garf_pub --subset val                          # 6가지 설정 × 답 10개
+$P GARF/infer_study.py --exp_name bite_garf_pub --subset test --configs osi1_s20       # 검증에서 고른 설정만 test에서 한 번
+```
+- 설정: 첫 단계 초기화 끔/켬(`osi0`/`osi1`) × 생성 단계 수 10/20/50. 설정마다 답 10개를 한 번 만들어 저장하고, 고르는 방식은 저장된 답으로 계산합니다.
+- 답 고르기(정답 없이): `first`(첫 번째 답), `medoid{K}`(처음 K개 중 다른 답들과 평균 거리가 가장 작은 답), `mean{K}`(K개 자세 평균).
+  참고용 상한 `oracle{K}`는 정답에 가장 가까운 답이라 실제로는 쓸 수 없습니다.
+- 결과: `runs/eval/infer_study/{exp}_{subset}/` (`summary.csv`, 설정·방식별 세트 지표, 답 K개 자세 `*_samples.npz`).
+- 설정은 검증 세트로만 고르고 test는 마지막에 한 번만 씁니다.

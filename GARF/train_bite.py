@@ -3,12 +3,18 @@
 실행 (저장소 최상위에서, garf 환경):
   python GARF/train_bite.py --exp_name bite_garf_pub --feature_ckpt runs/saved_model/contact_pub/best.ckpt --init_ckpt public
   python GARF/train_bite.py --exp_name bite_garf_scratch --feature_ckpt runs/saved_model/contact_scratch/best.ckpt --init_ckpt none
+  python GARF/train_bite.py --exp_name bite_garf_pub_enc --feature_ckpt runs/saved_model/contact_pub/best.ckpt --init_ckpt public \
+      --epochs 150 --batch_size 8 --encoder_lr_ratio 0.1                          # 인코더도 학습 (학습률 0.1배)
+  python GARF/train_bite.py --exp_name bite_garf_pub_ft --init_ckpt runs/saved_model/bite_garf_pub/best.ckpt \
+      --epochs 150 --batch_size 8 --lr 5e-5 --encoder_lr_ratio 0.1                # 우리 2단계 best에서 이어서 새 학습 (인코더는 그 안의 값)
   python GARF/train_bite.py --exp_name bite_garf_pub --resume                      # 끊긴 학습 이어서 (last.ckpt)
   python GARF/train_bite.py --exp_name smoke --epochs 2 --limit 64 --val_limit 16   # 짧은 시험
   (--feature_ckpt, --init_ckpt의 상대 경로는 GARF/ 기준)
 
 - 모델: upstream DenoiserFlowMatching(PTv3 인코더 고정 + 6층 transformer denoiser, 원본 손실 vec_mse_loss).
   인코더는 1단계(train_contact.py) best 가중치. 인코더는 학습 중에도 eval로 고정합니다(bite_models.py).
+  --feature_ckpt 없이 --init_ckpt에 2단계 체크포인트를 주면 인코더도 그 안의 값으로 시작합니다.
+  --encoder_lr_ratio r을 주면 인코더 가중치도 학습합니다(학습률 lr × r, eval 모드는 그대로). 이어 학습하면 저장된 값을 씁니다.
 - 데이터: 매 epoch train 세트마다 새 자세(턱마다 SO(3) 회전, ±10mm 이동), base 컷 50%, 턱당 --num_points점.
 - 최적화: AdamW(betas 0.95/0.999, weight decay 1e-6, upstream과 같음), 학습률 --lr에서 cosine으로 5%까지, 16-bit 혼합 정밀도.
 - 검증: bitedata.monitor.ValMonitor (BiTr·RPF와 같은 고정 자세·지표·텐서보드 이름, 3D 뷰어 '학습 결과' 모드).
@@ -58,6 +64,8 @@ def main():
     ap.add_argument('--accumulate', type=int, default=1)
     ap.add_argument('--lr', type=float, default=1e-4)
     ap.add_argument('--lr_min_ratio', type=float, default=0.05)
+    ap.add_argument('--encoder_lr_ratio', type=float, default=None,
+                    help='주면 인코더도 학습 (인코더 학습률 = lr × 이 값). 안 주면 원본처럼 인코더 고정')
     ap.add_argument('--clip', type=float, default=0.0, help='gradient clip (0이면 끔, upstream과 같음)')
     ap.add_argument('--num_points', type=int, default=2500, help='턱당 점 수')
     ap.add_argument('--cut_prob', type=float, default=0.5)
@@ -88,8 +96,12 @@ def main():
     if a.resume and not os.path.exists(last_ck):
         sys.exit(f'이어 학습할 체크포인트가 없습니다: {last_ck}')
     feature_ckpt, init_ckpt = resolve(a.feature_ckpt), resolve(a.init_ckpt)
-    if not a.resume and feature_ckpt is None:
-        sys.exit('--feature_ckpt(1단계 best.ckpt 또는 public)를 정하세요. 2단계는 인코더를 고정합니다.')
+    conf_path = os.path.join(log_dir, 'bite_config.json')
+    if a.resume and a.encoder_lr_ratio is None and os.path.exists(conf_path):
+        a.encoder_lr_ratio = json.load(open(conf_path, encoding='utf-8'))['flags'].get('encoder_lr_ratio')
+    if not a.resume and feature_ckpt is None and init_ckpt is None:
+        sys.exit('--feature_ckpt(1단계 best.ckpt 또는 public) 또는 인코더가 든 --init_ckpt를 정하세요.')
+    enc_src = feature_ckpt or f'{init_ckpt} 안의 인코더'
 
     L.seed_everything(a.seed, workers=True, verbose=False)
     if a.resume:
@@ -97,7 +109,14 @@ def main():
     else:
         model, _ = build_denoiser(feature_ckpt=feature_ckpt, init_ckpt=init_ckpt)
     model.optimizer = partial(torch.optim.AdamW, lr=a.lr, betas=(0.95, 0.999), weight_decay=1e-6, eps=1e-8)
-    model.lr_scheduler = partial(torch.optim.lr_scheduler.CosineAnnealingLR, T_max=a.epochs, eta_min=a.lr * a.lr_min_ratio)
+    if a.encoder_lr_ratio is None:
+        model.lr_scheduler = partial(torch.optim.lr_scheduler.CosineAnnealingLR, T_max=a.epochs, eta_min=a.lr * a.lr_min_ratio)
+    else:
+        # 학습률 그룹이 둘(denoiser, 인코더)이라 비율로 줄입니다: 두 그룹 모두 자기 시작값의 lr_min_ratio까지 cosine.
+        model.unfreeze_encoder(a.encoder_lr_ratio)
+        r = a.lr_min_ratio
+        model.lr_scheduler = partial(torch.optim.lr_scheduler.LambdaLR,
+                                     lr_lambda=lambda e: r + (1 - r) * 0.5 * (1 + math.cos(math.pi * e / a.epochs)))
     n_param = sum(p.numel() for p in model.parameters())
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
@@ -112,12 +131,13 @@ def main():
     monitor = ValMonitor(make_predict_batch(model, a.num_steps), log_dir, bite, a.num_points, subset='val', n_vis=a.n_vis,
                          batch_size=a.val_batch_size, writer=tb.experiment, logger=logging.getLogger('test'))
     conf = {'bite': bite, 'flags': dict(vars(a), model='GARF', n_param=n_param, n_trainable=n_train,
-                                        feature_path=feature_ckpt, init_path=init_ckpt,
+                                        feature_path=feature_ckpt or enc_src, init_path=init_ckpt,
                                         train_sets=len(train_ds), steps_per_epoch=len(dl))}
-    with open(os.path.join(log_dir, 'bite_config.json'), 'w', encoding='utf-8') as fp:
+    with open(conf_path, 'w', encoding='utf-8') as fp:
         json.dump(conf, fp, ensure_ascii=False, indent=1)
     log.info(f'GARF 파라미터 {n_param / 1e6:.1f}M (학습 {n_train / 1e6:.1f}M), train {len(train_ds)}세트, epoch당 {len(dl)} step, '
-             f'val {len(monitor.sets)}세트, 인코더 {feature_ckpt}, denoiser 시작 {"이어 학습 " + last_ck if a.resume else init_ckpt}')
+             f'val {len(monitor.sets)}세트, 인코더 {"이어 학습" if a.resume else enc_src}'
+             f'{"" if a.encoder_lr_ratio is None else f" (학습함, 학습률 ×{a.encoder_lr_ratio})"}, denoiser 시작 {"이어 학습 " + last_ck if a.resume else init_ckpt}')
 
     best_path = os.path.join(ck_dir, 'best.json')
 
