@@ -1,0 +1,148 @@
+import numpy as np
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLabel
+
+from core.transforms import adjust
+from visualization.gizmo import Gizmo
+
+from .analysis import Analysis
+
+
+class Adjustments(Analysis):
+    def extra_controls(self, top):
+        from .window import button, row
+
+        self.history = []
+        self.cursor = -1
+        self.undo = button("실행 취소", lambda: self.travel(-1))
+        self.redo = button("다시 실행", lambda: self.travel(1))
+        top.addWidget(self.undo)
+        top.addWidget(self.redo)
+        self.shortcut("Ctrl+Z", lambda: self.travel(-1))
+        self.shortcut("Ctrl+Y", lambda: self.travel(1))
+        group = self.group("03    상악 미세조정")
+        self.edit = group.parentWidget()
+        self.handle = QCheckBox("3D 기즈모")
+        self.handle.setToolTip(
+            "화살표는 이동, 원은 회전입니다. Shift로 정밀 조정합니다."
+        )
+        self.handle.toggled.connect(self.toggle_handles)
+        self.handle.toggled.connect(lambda active: self.view.fit() if active else None)
+        self.view.changed.connect(self.preview)
+        self.view.committed.connect(self.commit)
+        self.reset_ai = button("AI 위치", lambda: self.commit(self.ai))
+        row(
+            group,
+            self.handle,
+            None,
+            button("원본", lambda: self.commit(np.eye(4))),
+            self.reset_ai,
+        )
+        self.entries = []
+        self.steps = []
+        increments = row(group)
+        for line, (title, values) in enumerate(
+            [("mm", ["0.01", "0.05", "0.1", "1"]), ("°", ["0.1", "0.5", "1", "5"])]
+        ):
+            step = QComboBox()
+            step.addItems([v + " " + title for v in values])
+            increments.addWidget(QLabel("이동 간격" if line == 0 else "회전 간격"))
+            increments.addWidget(step, 1)
+            step.setCurrentIndex(2 if line == 0 else 1)
+            self.steps.append(step)
+            boxes = []
+            for axis in "XYZ":
+                spin = QDoubleSpinBox()
+                spin.setPrefix(axis + " ")
+                spin.setDecimals(2 if line == 0 else 1)
+                spin.setRange(-500, 500)
+                spin.setSingleStep(float(values[step.currentIndex()]))
+                spin.setMinimumWidth(65)
+                spin.setKeyboardTracking(False)
+                spin.valueChanged.connect(self.numeric_preview)
+                boxes.append(spin)
+            step.currentIndexChanged.connect(
+                lambda i, b=boxes, v=values: [s.setSingleStep(float(v[i])) for s in b]
+            )
+            self.entries.extend(boxes)
+            unit = QLabel(title)
+            unit.setFixedWidth(26)
+            h = row(group, unit, *boxes)
+            h.setSpacing(3)
+        self.apply_button = button("수치 적용", self.apply_numeric)
+        row(group, button("입력 지우기", self.clear_numeric), self.apply_button)
+        self.analysis_controls()
+
+    def reset_session(self):
+        self.history = []
+        self.cursor = -1
+        self.ai = None
+        if self.view.gizmo:
+            self.view.gizmo.remove()
+            self.view.gizmo = None
+        if self.meshes[0]:
+            v, _ = self.meshes[0].pair()
+            self.view.gizmo = Gizmo(
+                self.view, v.mean(0), np.ptp(v, axis=0).max() * 0.66
+            )
+        self.commit(np.eye(4))
+
+    def toggle_handles(self):
+        g = self.view.gizmo
+        if g:
+            g.enabled = self.handle.isChecked() and not self.busy and not self.pending()
+            g.show(g.enabled and self.shows[0].isChecked())
+            self.view.draw()
+
+    def pending(self):
+        return any(s.value() for s in self.entries)
+
+    def clear_numeric(self):
+        for s in self.entries:
+            s.blockSignals(True)
+            s.setValue(0)
+            s.blockSignals(False)
+        self.preview(self.pose)
+        self.refresh()
+        self.schedule_map()
+
+    def numeric_preview(self):
+        if not self.view.gizmo:
+            return
+        delta = np.array([s.value() for s in self.entries])
+        center = self.pose[:3, :3] @ self.view.gizmo.center + self.pose[:3, 3]
+        self.preview(adjust(self.pose, center, delta[:3], delta[3:]))
+        self.refresh()
+
+    def apply_numeric(self):
+        if self.pending():
+            self.commit(self.view.matrix)
+
+    def preview(self, t):
+        self.view.clear_map()
+        self.view.pose(t)
+
+    def commit(self, t, ai=None):
+        if ai is None:
+            ai = self.ai
+        if self.cursor < 0 or not np.array_equal(t, self.pose) or ai is not self.ai:
+            self.history = self.history[: self.cursor + 1] + [(t.copy(), ai)]
+            self.cursor += 1
+        self.travel(0)
+
+    def travel(self, n):
+        if (n and self.busy) or not 0 <= self.cursor + n < len(self.history):
+            return
+        self.cursor += n
+        self.pose, self.ai = self.history[self.cursor]
+        self.clear_numeric()
+
+    def edit_state(self):
+        ready = not self.busy and all(self.meshes) and not self.pending()
+        self.save.setEnabled(ready)
+        self.map_box.setEnabled(ready)
+        self.edit.setEnabled(not self.busy and self.meshes[0] is not None)
+        self.undo.setEnabled(not self.busy and self.cursor > 0)
+        self.redo.setEnabled(not self.busy and self.cursor + 1 < len(self.history))
+        self.reset_ai.setEnabled(self.ai is not None)
+        self.apply_button.setEnabled(self.pending())
+        self.toggle_handles()
