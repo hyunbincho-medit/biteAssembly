@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>VoxelMIP · 교합 비교</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1c3344;background:#f4f7f9;font:14px/1.5 "Segoe UI","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;border:1px solid #ccd8df;border-radius:7px;background:white;cursor:pointer;padding:7px 11px;min-height:36px}
+button:hover,select:hover{border-color:#25867d}button.on{background:#0e635e;color:white;border-color:#0e635e}button:focus-visible,select:focus-visible{outline:3px solid #43c8bd}
+header,.row,.controls,.tools,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:14px 24px;background:#102b3c;color:white;gap:14px}header strong{font-size:19px;letter-spacing:-.5px}header b{color:#8aeadb;letter-spacing:1px}
+header small{margin-left:auto;color:#b4c9d2}.tag{font-weight:600;padding:3px 9px;background:#daf2ec;color:#12645b;border-radius:5px}
+main{max-width:1780px;padding:16px 24px;margin:auto}.controls{justify-content:space-between;margin-bottom:14px}.label{font-size:12px;color:#526b7d;font-weight:600}
+#sample{min-width:205px}.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#dee6eb;border:1px solid #dee6eb;border-radius:11px;overflow:hidden}
+.metrics div{padding:11px 16px;background:white}.metrics b{display:block;font-size:24px;font-weight:600}.metrics b small{font-size:13px;font-weight:500;margin-left:4px}
+.metrics div:first-child{background:#e4f4f1;color:#11625a}.metrics div:last-child b{color:#5c7382}
+.panel{background:white;border:1px solid #d7e2e8;border-radius:12px;overflow:hidden;margin-top:14px}
+.tools{padding:10px 14px;justify-content:space-between}.tools button{font-size:13px}.group{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#stage{position:relative;background:#e8eff3;height:clamp(340px,53vh,890px);border-block:1px solid #dce5ea}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#divider{position:absolute;left:50%;inset-block:0;width:1px;background:#b8c9d3;pointer-events:none}
+.caption{position:absolute;top:13px;left:14px;background:#fffffff0;padding:6px 12px;border-radius:6px;font-weight:600;pointer-events:none}
+#right{left:calc(50% + 14px)}#msg{position:absolute;top:46%;width:100%;text-align:center;pointer-events:none;font-weight:bold}
+.legend{padding:10px 15px;gap:16px;font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.muted,footer{color:#607685;font-size:12px}.legend .muted{margin-left:auto}footer{padding-top:10px;line-height:1.8}
+#ramp{display:inline-block;background:linear-gradient(to right,#246ec1,#12a698,#fbd466,#ed6039);width:130px;height:9px;border-radius:5px;margin:0 7px}
+[hidden]{display:none!important}#cases{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-top:10px}#cases button{font-size:12px;padding:5px 3px}#cases small{display:block;font-size:11px;opacity:.82}
+@media(max-width:980px){main{padding:10px}.metrics div{padding:8px}.metrics b{font-size:18px}#cases{grid-template-columns:repeat(5,1fr)}#stage{height:45vh}.caption{font-size:11px;max-width:44%}}
+@media(max-width:640px){.metrics{grid-template-columns:repeat(3,1fr)}.row{gap:4px}select{max-width:94vw}header{padding:10px}header small{margin:0}.label{font-size:11px}}
+</style></head><body>
+<header><b>VoxelMIP</b><strong id="title">교합 정렬 비교</strong><span class="tag">검증 20건</span><small id="stamp"></small></header>
+<main>
+<div class="controls"><div class="row"><button id="prev" aria-label="이전 사례">←</button><select id="sample" aria-label="검증 사례"></select><button id="next" aria-label="다음 사례">→</button></div>
+<div class="row"><label class="label" for="mode">입력</label><select id="mode"><option>하악 고정</option><option>양악 독립 자세</option></select>
+<label class="label" for="model">예측 모델</label><select id="model"></select></div></div>
+<div class="metrics">
+<div><span class="label">상악 RMSE</span><b id="rmse"></b></div><div><span class="label">회전 오차</span><b id="rot"></b></div>
+<div><span class="label">이동 오차</span><b id="trans"></b></div><div><span class="label">본 학습 대비 RMSE</span><b id="change"></b></div>
+<div><span class="label">검증 428건 평균</span><b id="avg"></b></div></div>
+<section class="panel">
+<div class="tools"><div class="group" id="tabs"><button class="on">정답과 비교</button><button>본 학습과 비교</button><button>입력과 비교</button><button>겹쳐 보기</button><button>오차 지도</button></div>
+<div class="group" id="views"><button>사선</button><button>정면</button><button>측면</button><button>교합면</button><button id="reset">시점 초기화</button></div></div>
+<div id="stage"><div id="divider"></div><div class="caption" id="left">정답</div><div class="caption" id="right">예측</div><div id="msg">3D 형상을 준비하고 있습니다.</div></div>
+<div class="legend"><span id="lowkey"></span><span id="refkey"></span><span id="predkey"></span>
+<span id="heat" hidden>0 mm<i id="ramp"></i>10 mm 이상</span>
+<label><input type="checkbox" id="hide"> 하악 숨김</label><label><input type="checkbox" id="fade"> 하악 반투명</label>
+<span class="muted">드래그 회전 · 휠 확대 · 우클릭 이동 · ← → 사례 이동</span></div>
+</section>
+<div id="cases"></div>
+<footer id="note"></footer>
+</main>
+<script>/*three.min.js*/</script>
+<script>/*OrbitControls.js*/</script>
+<script>
+'use strict';
+const D=/*VIEW_DATA*/null;
+const $=id=>document.getElementById(id), cases=D.cases, box=$('stage'), msg=$('msg');
+let index=0,tab=0,angle=0,token=0,loaded=-1,geometry=[],active=[],lower=[],heatGeo=null,render,cam,ctl;
+const palette=['#5188cb','#24a581','#f08a36','#9b78ce','#8091a1'];
+const views=[[.72,.48,1],[0,0,1],[1,0,0],[0,1,0]];
+const scenes=[],center=new THREE.Vector3();let span=90;
+function fail(e){console.error(e);msg.textContent='표시 오류 · '+e.message+'  최신 Chrome 또는 Edge에서 WebGL을 확인해 주세요.'}
+function number(id,x,unit,signed=false){$(id).innerHTML=(signed&&x>0.005?'+':'')+x.toFixed(2)+'<small>'+unit+'</small>'}
+function key(id,n,s){$(id).innerHTML='<i class="dot" style="background:'+palette[n]+'"></i>'+s}
+function mat(a){return new THREE.Matrix4().set(...a,0,0,0,1)}
+async function unzip(pair){
+ const raw=atob(pair[1]),buf=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)buf[i]=raw.charCodeAt(i);
+ const stream=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const bytes=await new Response(stream).arrayBuffer(),n=pair[0]*3;
+ const g=new THREE.BufferGeometry(),p=Float32Array.from(new Int16Array(bytes,0,n),x=>x/100);
+ g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes,n*2),1));g.computeVertexNormals();g.computeBoundingBox();return g
+}
+function heat(pose,gt){
+ const g=geometry[1].clone(),p=g.attributes.position,c=new Float32Array(p.count*3);
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),colors=['#246ec1','#12a698','#fbd466','#ed6039'].map(v=>new THREE.Color(v));
+ for(let i=0;i<p.count;i++){
+  a.fromBufferAttribute(p,i);b.copy(a).applyMatrix4(gt);a.applyMatrix4(pose);
+  let f=Math.min(3,a.distanceTo(b)*.3),j=Math.min(2,Math.floor(f));colors[j].clone().lerp(colors[j+1],f-j).toArray(c,i*3)
+ }
+ g.setAttribute('color',new THREE.BufferAttribute(c,3));return g
+}
+function add(scene,g,pose,k,alpha=1){
+ const material=new THREE.MeshStandardMaterial({color:k<0?0xffffff:palette[k],vertexColors:k<0,roughness:.68,metalness:.02,side:THREE.DoubleSide,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1});
+ const mesh=new THREE.Mesh(g,material);mesh.matrixAutoUpdate=false;mesh.matrix.copy(pose);mesh.matrixWorldNeedsUpdate=true;
+ scene.add(mesh);active.push(mesh);return mesh
+}
+function clear(){for(const m of active){m.parent.remove(m);m.material.dispose()}active=[];lower=[];if(heatGeo)heatGeo.dispose();heatGeo=null}
+function draw(){
+ if(!render||!cam)return;
+ const w=box.clientWidth,h=box.clientHeight,n=tab<3?2:1;
+ cam.aspect=w/n/h;cam.updateProjectionMatrix();
+ for(let i=0;i<n;i++){
+  const x=Math.round(w*i/n),width=Math.round(w*(i+1)/n)-x;
+  render.setViewport(x,0,width,h);render.setScissor(x,0,width,h);
+  scenes[i].children[1].position.copy(cam.position).sub(ctl.target);render.render(scenes[i],cam)
+ }
+}
+function view(i){
+ angle=i;const d=span*1.55*Math.max(1,1/cam.aspect);
+ ctl.target.copy(center);cam.position.copy(new THREE.Vector3(...views[i]).normalize().multiplyScalar(d).add(center));
+ cam.up.set(0,i===3?0:1,i===3?-1:0);cam.lookAt(center);ctl.update();draw()
+}
+function resize(){render.setSize(box.clientWidth,box.clientHeight,false);draw()}
+async function update(reset=false){
+ const seq=++token,idx=index,z=cases[idx],mode=$('mode').selectedIndex,j=$('model').selectedIndex,m=z.modes[mode],v=m.pred[j],s=v.metrics;
+ $('sample').selectedIndex=idx;
+ [...$('cases').children].forEach((b,i)=>{b.classList.toggle('on',i===idx);b.innerHTML='#'+cases[i].id+'<small>'+cases[i].modes[mode].pred[j].metrics[2].toFixed(2)+' mm</small>'});
+ [...$('tabs').children].forEach((b,i)=>b.classList.toggle('on',i===tab));
+ number('rmse',s[2],'mm');number('rot',s[0],'°');number('trans',s[1],'mm');number('change',s[2]-m.pred[0].metrics[2],'mm',true);number('avg',D.averages[mode][j],'mm');
+ if(loaded!==idx){
+  msg.textContent='형상을 불러오는 중입니다.';
+  const shapes=await Promise.all(z.meshes.map(unzip));
+  if(seq!==token){shapes.forEach(g=>g.dispose());return}
+  clear();geometry.forEach(g=>g.dispose());geometry=shapes;loaded=idx;reset=true
+ }
+ clear();msg.textContent='';
+ const gt=mat(z.gt),pred=mat(v.pose),ref=[gt,mat(m.pred[0].pose),mat(m.input),gt,gt][tab],k=[1,3,4,1,1][tab];
+ const refname=['정답 상악','본 학습 상악','입력 상악','정답 상악','정답 상악'][tab];
+ $('left').textContent=tab===3?'정답과 예측 중첩':tab===4?'상악 대응점의 위치 오차':refname;
+ $('right').textContent='예측 · '+D.labels[j];$('divider').hidden=$('right').hidden=tab>=3;
+ key('lowkey',0,'하악');key('refkey',k,refname);key('predkey',2,'예측 상악');
+ $('refkey').hidden=$('predkey').hidden=tab===4;$('heat').hidden=tab!==4;
+ for(let i=0;i<(tab<3?2:1);i++){
+  if(!$('hide').checked)lower.push(add(scenes[i],geometry[0],new THREE.Matrix4(),0,$('fade').checked?.25:1))
+ }
+ if(tab<3){add(scenes[0],geometry[1],ref,k);add(scenes[1],geometry[1],pred,2)}
+ if(tab===3){add(scenes[0],geometry[1],gt,1,.52);add(scenes[0],geometry[1],pred,2,.64)}
+ if(tab===4){heatGeo=heat(pred,gt);add(scenes[0],heatGeo,pred,-1)}
+ const bounds=new THREE.Box3();
+ for(const o of active)bounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrix));
+ bounds.getCenter(center);span=Math.max(...bounds.getSize(new THREE.Vector3()).toArray(),35);
+ draw();if(reset)view(angle)
+}
+function refresh(r=false){update(r).catch(fail)}
+function select(i){index=(i+cases.length)%cases.length;refresh(true)}
+function init(){
+ $('title').textContent=D.arm+' · 교합 정렬 비교';document.title=$('title').textContent;
+ $('stamp').textContent=D.generated+'  /  검증 seed 2026';
+ $('note').textContent='공통 10건은 고정 난수로 선택했습니다. 나머지 10건은 하악 고정에서 선택 모델의 오차 분포와 '+D.labels[D.contrast]+'의 본 학습 대비 변화 양 끝에서 골랐습니다. 번호는 검증 행 번호입니다. 음수 변화는 개선을 뜻합니다. 화면은 경량화한 표면이며 RMSE는 원본 상악 표면 8,192점 기준입니다. 오차 지도는 같은 상악 점의 정답과 예측 사이 거리이며 교합 간격이 아닙니다.';
+ cases.forEach((z,i)=>{$('sample').add(new Option((i+1)+' / 20  ·  #'+z.id+'  '+z.reason));const b=document.createElement('button');b.onclick=()=>select(i);$('cases').appendChild(b)});
+ D.labels.forEach(t=>$('model').add(new Option(t)));$('model').selectedIndex=D.best;
+ $('model').onchange=()=>refresh();$('mode').onchange=()=>refresh(true);$('sample').onchange=e=>select(e.target.selectedIndex);
+ $('prev').onclick=()=>select(index-1);$('next').onclick=()=>select(index+1);
+ $('hide').onchange=$('fade').onchange=()=>refresh();
+ window.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')select(index-1);if(e.key==='ArrowRight')select(index+1)});
+ [...$('tabs').children].forEach((b,i)=>b.onclick=()=>{tab=i;refresh(true)});
+ [...$('views').children].forEach((b,i)=>b.onclick=()=>view(i%4));
+ render=new THREE.WebGLRenderer({antialias:true,alpha:true});render.setPixelRatio(Math.min(2,devicePixelRatio));render.setScissorTest(true);box.prepend(render.domElement);
+ cam=new THREE.PerspectiveCamera(32,1,.1,3000);cam.position.set(0,0,160);
+ ctl=new THREE.OrbitControls(cam,render.domElement);ctl.minDistance=5;ctl.maxDistance=1500;
+ for(let i=0;i<2;i++){
+  const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0xb0c5da,.75));scene.add(new THREE.DirectionalLight(0xfffafa,.83));
+  const back=new THREE.DirectionalLight(0xffffff,.45);back.position.set(-1,1,-.5);scene.add(back);scenes.push(scene)
+ }
+ ctl.addEventListener('change',draw);window.addEventListener('resize',resize);resize();refresh(true)
+}
+try{init()}catch(e){fail(e)}
+</script></body></html>
