@@ -1,0 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0+cu128
+safetensors==0.8.0
+numpy==2.4.6
+scipy==1.17.1
+trimesh==5.2.5
+lz4==4.4.5
+jpeg4py==0.1.4
+PySide6==6.12.1
+vtk==9.7.2
+turbojpeg==0.0.2

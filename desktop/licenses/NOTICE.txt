@@ -1,0 +1,10 @@
+Bite Alignment • internal research build
+GARF (ai4ce/GARF, upstream revision 8c123c5) and the repository bite wrapper.
+The inference module adapts the PTv3 and SE(3) denoising forward computation for Windows.
+See GARF.txt (GPL version 3) and PTv3.txt (Pointcept MIT).
+GARF denoiser credits puzzlefusion++, PTv3 serialization credits numpy-hilbert-curve.
+Weights derived from bite_garf_pub/last.ckpt, with no optimizer or training dataset.
+meditMesh decoder from medit-platform/python-mesh-decoder 40f43a0 (repository copy).
+JPEG decoding via jpeg4py and libturbojpeg (Windows turbojpeg wheel).
+Third-party packages retain their own terms. Review distribution rights for the
+model, decoder, dependencies and source before sharing outside the research team.

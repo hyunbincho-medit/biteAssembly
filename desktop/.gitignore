@@ -1,0 +1,10 @@
+/weights/
+/build/
+/dist/
+/reference*/
+*.npz
+.pytest_cache/
+.venv/
+*.log
+.ruff_cache/
+/installer/
