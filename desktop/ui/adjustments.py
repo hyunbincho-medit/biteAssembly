@@ -81,8 +81,19 @@ class Adjustments(Analysis):
         self.analysis_controls()
 
     def reset_session(self):
-        self.history = []
-        self.cursor = -1
+        self.coordinate_histories = {}
+        self.load_coordinate_history()
+
+    def switch_coordinate_history(self):
+        # AI, GT and manual pose matrices are relative to the selected input frame.
+        self.coordinate_histories[self.history_frame] = (self.history, self.cursor)
+        self.load_coordinate_history()
+
+    def load_coordinate_history(self):
+        self.history_frame = self.apply_xform.isChecked()
+        self.history, self.cursor = self.coordinate_histories.pop(
+            self.history_frame, ([], -1)
+        )
         self.random_panel.overlay.setChecked(False)
         self.random_panel.summary.hide()
         if self.view.gizmo:
@@ -98,7 +109,10 @@ class Adjustments(Analysis):
             self.centers = np.array(
                 [self.geometry.center, self.meshes[1].pair()[0].mean(0)]
             )
-        self.record(PoseState())
+        if self.history:
+            self.travel(0)
+        else:
+            self.record(PoseState())
 
     def toggle_handles(self):
         g = self.view.gizmo

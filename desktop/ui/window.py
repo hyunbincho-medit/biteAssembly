@@ -131,6 +131,13 @@ class MainWindow(Adjustments, QMainWindow):
         self.stack.setContentsMargins(14, 12, 14, 16)
         self.opens, self.shows, self.alphas, self.info = [], [], [], []
         scans = self.group("01    스캔 데이터")
+        self.apply_xform = QCheckBox("meditMesh XFORM 적용")
+        self.apply_xform.setChecked(True)
+        self.apply_xform.setToolTip(
+            "상·하악의 저장된 위치를 적용합니다. 해제하면 파일의 원본 좌표를 사용합니다."
+        )
+        self.apply_xform.toggled.connect(self.switch_xform)
+        scans.addWidget(self.apply_xform)
         for i, name in enumerate(JAWS):
             show = QCheckBox(name)
             show.setChecked(True)
@@ -226,20 +233,28 @@ class MainWindow(Adjustments, QMainWindow):
         if path:
             self.drop([Path(path)], i)
 
+    def switch_xform(self, enabled: bool) -> None:
+        changed = [
+            (i, m)
+            for i, m in enumerate(self.meshes)
+            if m is not None and m.is_meditmesh and m.stored != enabled
+        ]
+        if not changed:
+            return
+        self.view.clear_map()
+        for i, mesh in changed:
+            mesh.stored = enabled
+            self.view.set_mesh(i, mesh)
+            self.display(i)
+        self.switch_coordinate_history()
+        self.view.fit()
+        mode = "저장된 위치(XFORM)" if enabled else "원본 좌표"
+        self.statusBar().showMessage(f"meditMesh 기준 좌표  ·  {mode}")
+
     def loaded(self, meshes):
         for i, m in meshes:
-            if m.path.suffix.lower() == ".meditmesh":
-                mode, ok = QInputDialog.getItem(
-                    self,
-                    JAWS[i],
-                    "파일 좌표 선택",
-                    ["원본 좌표 (AI 입력 권장)", "저장된 위치 적용 (xform)"],
-                    0,
-                    False,
-                )
-                if not ok:
-                    return
-                m.stored = mode.startswith("저장")
+            if m.is_meditmesh:
+                m.stored = self.apply_xform.isChecked()
             size = np.ptp(m.vertices, axis=0).max()
             if size < 10 or size > 200:
                 scale, ok = QInputDialog.getDouble(
@@ -387,6 +402,7 @@ class MainWindow(Adjustments, QMainWindow):
             not self.busy and all(self.meshes) and not self.pending()
         )
         self.device.setEnabled(not self.busy)
+        self.apply_xform.setEnabled(not self.busy and not self.pending())
         if not self.busy:
             self.cancel.hide()
         for b in self.opens:

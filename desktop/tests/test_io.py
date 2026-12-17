@@ -56,6 +56,8 @@ def case_paths():
 def test_real_medit():
     for path in case_paths():
         m = load(path)
-        assert len(m.faces) > 0 and np.allclose(m.initial, np.eye(4))
-        m.stored = True
-        assert np.allclose(m.initial, m.xform)
+        assert len(m.faces) > 0 and m.stored
+        np.testing.assert_allclose(m.initial, m.xform)
+        np.testing.assert_allclose(m.pair()[0], m.points(m.xform))
+        m.stored = False
+        np.testing.assert_allclose(m.pair()[0], m.vertices)

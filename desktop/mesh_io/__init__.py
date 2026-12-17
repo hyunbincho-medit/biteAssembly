@@ -22,6 +22,10 @@ class Mesh:
     stored: bool = False
 
     @property
+    def is_meditmesh(self) -> bool:
+        return self.path.suffix.lower() == ".meditmesh"
+
+    @property
     def initial(self) -> np.ndarray:
         return (self.xform if self.stored else np.eye(4)) @ np.diag(
             [self.scale] * 3 + [1.0]
@@ -66,7 +70,8 @@ class Medit(Loader):
         from meditmesh import load_mesh
 
         v, f, m = load_mesh(path, apply_xform=False, return_xform=True)
-        return Mesh(path, v, f, m)
+        # Keep raw vertices for switching frames. Mesh.initial applies XFORM once.
+        return Mesh(path, v, f, m, stored=True)
 
 
 LOADERS: dict[str, Loader] = {

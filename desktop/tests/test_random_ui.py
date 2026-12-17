@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 import pytest
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QInputDialog, QPushButton
 from vtkmodules.util.numpy_support import vtk_to_numpy
 
 from mesh_io import load
@@ -48,6 +48,94 @@ def window(qtbot):
     yield w
     assert not errors
     w.close()
+
+
+def test_meditmesh_xform_switch(window, qtbot, monkeypatch, tmp_path):
+    w = window
+    assert w.apply_xform.isChecked()
+
+    def unexpected_dialog(*args):
+        raise AssertionError("Unexpected coordinate selection dialog")
+
+    monkeypatch.setattr(QInputDialog, "getItem", unexpected_dialog)
+    scans = pair()
+    for i, mesh in scans:
+        mesh.path = mesh.path.with_suffix(".meditMesh" if i == 0 else ".MEDITMESH")
+        mesh.xform[:3, 3] = [10 + i, 20 - i, 30]
+        w.loaded([(i, mesh)])
+    assert w.state.reference is None
+    w.random_panel.mark.click()
+    w.align_button.click()
+    assert not w.apply_xform.isEnabled()
+    qtbot.waitUntil(lambda: not w.busy, timeout=30000)
+    aligned = w.state
+    for i, mesh in scans:
+        expected = mesh.vertices + mesh.xform[:3, 3]
+        actor_data = w.view.actors[i].GetMapper().GetInput()
+        np.testing.assert_allclose(
+            vtk_to_numpy(actor_data.GetPoints().GetData()), expected
+        )
+        np.testing.assert_allclose(w.engine.calls[0][1 - i], expected)
+        np.testing.assert_allclose(w.centers[i], expected.mean(0))
+    saved = []
+    w.saved = saved.append
+    w.save_to(tmp_path)
+    qtbot.waitUntil(lambda: not w.busy, timeout=10000)
+    data = json.loads((saved[0] / "transform.json").read_text(encoding="utf8"))
+    for key, mesh in zip(("upper", "lower"), w.meshes):
+        assert data[key]["use_stored"]
+        np.testing.assert_array_equal(data[key]["initial"], mesh.xform)
+
+    w.alphas[1].setValue(42)
+    w.shows[0].setChecked(False)
+    w.apply_xform.click()
+    assert w.ai is None and w.state.reference is None and not w.undo.isEnabled()
+    assert not w.view.actors[0].GetVisibility()
+    assert w.view.actors[1].GetProperty().GetOpacity() == pytest.approx(0.42)
+    for i, mesh in scans:
+        assert not mesh.stored
+        actor_data = w.view.actors[i].GetMapper().GetInput()
+        np.testing.assert_allclose(
+            vtk_to_numpy(actor_data.GetPoints().GetData()), mesh.vertices
+        )
+    w.entries[0].setValue(2)
+    assert not w.apply_xform.isEnabled()
+    w.apply_button.click()
+    w.apply_xform.click()
+    assert w.state is aligned and w.reset_ai.isEnabled()
+    w.undo.click()
+    assert w.ai is None
+    w.apply_xform.click()
+    assert w.pose[0, 3] == pytest.approx(2)
+    w.apply_xform.click()
+    assert w.redo.isEnabled()
+    w.redo.click()
+    assert w.state is aligned
+    w.loaded([pair()[0]])
+    w.apply_xform.click()
+    assert not w.undo.isEnabled() and w.state.reference is None
+    np.testing.assert_array_equal(w.pose, np.eye(4))
+
+
+@pytest.mark.parametrize("ext", [".stl", ".ply"])
+def test_xform_ignores_standard_mesh(window, ext):
+    w = window
+    scans = pair()
+    scans[0][1].path = scans[0][1].path.with_suffix(ext)
+    w.loaded(scans)
+    w.entries[0].setValue(2)
+    w.apply_button.click()
+    state = w.state
+    w.apply_xform.click()
+    assert w.state is state
+    lower = scans[1][1]
+    lower.path = lower.path.with_suffix(".meditMesh")
+    lower.xform[1, 3] = 4
+    w.loaded([scans[1]])
+    assert not lower.stored
+    w.apply_xform.click()
+    assert lower.stored and not scans[0][1].stored
+    np.testing.assert_array_equal(scans[0][1].initial, np.eye(4))
 
 
 def test_pose_workflow(window, qtbot):
@@ -187,9 +275,8 @@ def test_real_random_batch(window, qtbot, tmp_path):
     lower, upper = [load(path) for path in case_paths()]
     for mesh in (lower, upper):
         mesh.warnings = []
-        mesh.stored = True
-        mesh.path = mesh.path.with_suffix(".stl")
     w.loaded([(0, upper), (1, lower)])
+    assert upper.stored and lower.stored
     w.engine = None
     p = w.random_panel
     # Exercise the saved frame mechanically, without assuming clinical ground truth.
