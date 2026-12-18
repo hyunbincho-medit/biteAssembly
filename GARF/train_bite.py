@@ -167,8 +167,8 @@ def main():
         raw_dir = os.path.join(log_dir, 'raw')
         os.makedirs(raw_dir, exist_ok=True)
         monitor_raw = ValMonitor(make_predict_batch(model, a.num_steps), raw_dir, bite, a.num_points, subset=a.val_subset,
-                                 n_vis=1, batch_size=a.val_batch_size, writer=None, logger=logging.getLogger('test_raw'))
-        # n_vis=0은 bitedata.monitor.ValMonitor가 받지 못함(음수 크기 오류)
+                                 n_vis=2, batch_size=a.val_batch_size, writer=None, logger=logging.getLogger('test_raw'))
+        # bitedata.monitor.ValMonitor는 방향이 뒤집힌 대표 세트를 최대 2개 먼저 고르므로 n_vis가 2보다 작으면 음수 크기 오류
     conf = {'bite': bite, 'flags': dict(vars(a), model='GARF', n_param=n_param, n_trainable=n_train,
                                         feature_path=feature_ckpt or enc_src, init_path=init_ckpt,
                                         train_sets=len(train_ds), steps_per_epoch=len(dl),
