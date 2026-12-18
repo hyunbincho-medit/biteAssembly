@@ -30,7 +30,10 @@ for p in (HERE, REPO_ROOT, UPSTREAM):
 os.environ['WANDB_MODE'] = 'disabled'
 
 from bitedata import N_STORED, POINTS_DIR, SCALE_MM, SPLIT_CSV  # noqa: E402
-from bitedata.poses import pose_rng, sample_pair  # noqa: E402
+from bitedata.poses import make_pair, pose_rng, sample_pair  # noqa: E402
+
+GT_AUDIT_CSV = os.path.join(REPO_ROOT, 'refine', 'runs', 'gt_audit.csv')
+CUT_PARAMS_CSV = os.path.join(REPO_ROOT, 'data', 'eda_out', 'clean_all', 'base_cut_params.csv')
 
 N_PARTS = 2                     # 하악, 상악 (원본은 max_parts 20으로 패딩. 부품 수는 모델 가중치와 무관)
 GRAPH = np.array([[False, True], [True, False]])
@@ -100,15 +103,109 @@ def load_contact(name, pair, contact_mm, contact_dir=CONTACT_DIR):
     return (z[f'lower_{v}_d'][pair['ref_idx']] < contact_mm, z[f'upper_{v}_d'][pair['src_idx']] < contact_mm)
 
 
+# ---------------------------------------------------------------- 학습 증강 (T-015, 기본 꺼짐)
+def gt_floating_sets(gap_mm, subset=None, audit_csv=GT_AUDIT_CSV):
+    """refine/gt_audit.py 결과에서 GT 상하악 최소 거리(gap_min)가 gap_mm보다 큰 세트 이름(정답 교합이 떠 있는 세트)."""
+    import pandas as pd
+    d = pd.read_csv(audit_csv, encoding='utf-8-sig')
+    if subset:
+        d = d[d['split'] == subset]
+    return set(d.loc[d['gap_min'] > gap_mm, 'set'])
+
+
+def load_cut_planes(csv=CUT_PARAMS_CSV):
+    """세트별 교합평면 좌표 (p0, n, e1), GT 좌표(mm). base_cut_params.csv."""
+    import pandas as pd
+    d = pd.read_csv(csv, encoding='utf-8-sig').set_index('set')
+    cols = ['p0_x', 'p0_y', 'p0_z', 'n_x', 'n_y', 'n_z', 'e1_x', 'e1_y', 'e1_z']
+    return {s: r.reshape(3, 3) for s, r in zip(d.index, d[cols].to_numpy(np.float64))}
+
+
+def arch_angles(points, plane):
+    """교합평면 좌표에서 치열 각도(라디안). 중심은 점들의 평면 투영 중심, 뒤쪽 빈 곳(가장 큰 각도 간격)을 잘린 자리로 둡니다.
+
+    반환: 각도 함수 f(x) -> 0부터 이어지는 각도 (다른 턱 점에도 같은 기준을 쓰려고 함수로 돌려줌).
+    """
+    p0, n, e1 = plane
+    n = n / np.linalg.norm(n)
+    e1 = e1 - (e1 @ n) * n
+    e1 = e1 / np.linalg.norm(e1)
+    e2 = np.cross(n, e1)
+    c = points.mean(0)
+
+    def raw(x):
+        q = x - c
+        return np.arctan2(q @ e2, q @ e1)
+
+    a = np.sort(raw(points))
+    gaps = np.diff(np.concatenate([a, a[:1] + 2 * np.pi]))
+    start = a[(int(np.argmax(gaps)) + 1) % len(a)]          # 가장 큰 간격 바로 다음 각도부터 0
+
+    def f(x):
+        return np.mod(raw(x) - start, 2 * np.pi)
+    return f
+
+
+def augment_jaws(lp, ln, up, un, rng, aug, plane):
+    """GT 좌표(mm)의 하악·상악 점·법선에 증강을 적용합니다. 두 턱의 상대 위치(정답 교합)는 유지합니다.
+
+    aug: {'mirror': 확률, 'partial': 확률, 'keep': (최소, 최대) 남길 비율, 'partial_mode': 'both' | 'one'}
+    - mirror: 두 턱 점·법선을 같은 평면(x = 0)으로 반사. 뒤에서 턱마다 무작위 SO(3) 자세를 주므로 평면 방향·위치는 결과 분포에 영향이 없음.
+    - partial: 교합평면 좌표의 치열 각도에서 연속 구간만 남김(하악 점 비율 기준). both = 두 턱에 같은 각도 구간, one = 한 턱만(무작위).
+    반환: (lp, ln, up, un, info)
+    """
+    info = {'mirror': False, 'partial': 0.0}
+    if aug.get('partial', 0) > 0 and rng.random() < aug['partial'] and plane is not None:
+        keep = rng.uniform(*aug.get('keep', (0.4, 0.8)))
+        f = arch_angles(lp, plane)
+        al, au = f(lp), f(up)
+        lo = np.quantile(al, rng.uniform(0.0, 1.0 - keep))
+        hi = np.quantile(al, min(1.0, np.mean(al <= lo) + keep))
+        mode = aug.get('partial_mode', 'both')
+        which = ('lower', 'upper') if mode == 'both' else (('lower',) if rng.random() < 0.5 else ('upper',))
+        if 'lower' in which:
+            m = (al >= lo) & (al <= hi)
+            lp, ln = lp[m], ln[m]
+        if 'upper' in which:
+            m = (au >= lo) & (au <= hi)
+            if m.sum() >= 64:                                  # 상악에 남는 점이 거의 없으면 상악은 그대로
+                up, un = up[m], un[m]
+        info['partial'] = keep
+    if aug.get('mirror', 0) > 0 and rng.random() < aug['mirror']:
+        F = np.array([-1.0, 1.0, 1.0])
+        lp, ln, up, un = lp * F, ln * F, up * F, un * F
+        info['mirror'] = True
+    return lp, ln, up, un, info
+
+
+def sample_pair_aug(z, rng, num_points, aug, plane, cut_prob=0.5, rot_mode='so3', max_deg=15.0, trans_mm=10.0,
+                    scale=SCALE_MM):
+    """bitedata.poses.sample_pair에 증강을 끼운 학습용 판. 버전 고르기 → 증강 → 턱마다 점 고르기(부족하면 중복) → make_pair."""
+    ver = 'cut' if rng.random() < cut_prob else 'full'
+    lp, ln = np.asarray(z[f'lower_{ver}_p'], np.float64), np.asarray(z[f'lower_{ver}_n'], np.float64)
+    up, un = np.asarray(z[f'upper_{ver}_p'], np.float64), np.asarray(z[f'upper_{ver}_n'], np.float64)
+    lp, ln, up, un, info = augment_jaws(lp, ln, up, un, rng, aug, plane)
+    ir = rng.choice(len(lp), num_points, replace=len(lp) < num_points)
+    is_ = rng.choice(len(up), num_points, replace=len(up) < num_points)
+    pair = make_pair(lp[ir], ln[ir], up[is_], un[is_], rng, rot_mode=rot_mode, max_deg=max_deg, trans_mm=trans_mm,
+                     scale=scale)
+    pair['ver'] = ver
+    pair['cut'] = ver == 'cut'
+    pair['aug'] = info
+    return pair
+
+
 # ---------------------------------------------------------------- 데이터셋
 class BiteGarfDataset:
     """bitedata 점(data/points/v1) → GARF 샘플. torch Dataset 규약(__len__, __getitem__)만 따릅니다.
 
     train: 매번 새 자세(torch seed에서 이어지는 난수, BiTr와 같은 방식). val/test: 세트 이름 + pose_seed로 고정된 자세.
     contact_mm > 0이면 1단계용 접촉 라벨(GARF/make_contact_labels.py의 거리 < contact_mm)을 넣습니다.
+    T-015 선택(기본 꺼짐): exclude = 뺄 세트 이름 모음, aug = augment_jaws 설정 dict(학습 자세에서만 적용).
     """
 
-    def __init__(self, subset, num_points=2500, cfg=None, cut_prob=0.5, contact_mm=0.0, fixed_pose=None, limit=0):
+    def __init__(self, subset, num_points=2500, cfg=None, cut_prob=0.5, contact_mm=0.0, fixed_pose=None, limit=0,
+                 exclude=None, aug=None):
         self.cfg = dict(DEFAULT_INPUT, **(cfg or {}))
         self.subset = subset
         self.num_points = num_points
@@ -118,8 +215,17 @@ class BiteGarfDataset:
         import pandas as pd
         split = pd.read_csv(self.cfg['split_csv'], encoding='utf-8-sig')
         self.sets = split.loc[split['split'] == subset, 'set'].tolist()
+        self.n_excluded = 0
+        if exclude:
+            n0 = len(self.sets)
+            self.sets = [s for s in self.sets if s not in exclude]
+            self.n_excluded = n0 - len(self.sets)
         if limit:
             self.sets = self.sets[:limit]
+        self.aug = aug if aug and (aug.get('mirror', 0) > 0 or aug.get('partial', 0) > 0) else None
+        if self.aug:
+            assert contact_mm <= 0, '증강은 접촉 라벨과 함께 쓰지 않습니다'
+            self.planes = load_cut_planes() if self.aug.get('partial', 0) > 0 else {}
         assert num_points <= N_STORED
 
     def __len__(self):
@@ -135,8 +241,13 @@ class BiteGarfDataset:
         c = self.cfg
         rng = pose_rng(name, c['pose_seed']) if self.fixed_pose else self._train_rng(i)
         z = np.load(os.path.join(c['points_dir'], name + '.npz'))
-        pair = sample_pair(z, rng, self.num_points, cut_prob=self.cut_prob, rot_mode=c['rot_mode'],
-                           max_deg=c['max_deg'], trans_mm=c['trans_mm'], scale=c['scale_mm'])
+        if self.aug and not self.fixed_pose:
+            pair = sample_pair_aug(z, rng, self.num_points, self.aug, self.planes.get(name), cut_prob=self.cut_prob,
+                                   rot_mode=c['rot_mode'], max_deg=c['max_deg'], trans_mm=c['trans_mm'],
+                                   scale=c['scale_mm'])
+        else:
+            pair = sample_pair(z, rng, self.num_points, cut_prob=self.cut_prob, rot_mode=c['rot_mode'],
+                               max_deg=c['max_deg'], trans_mm=c['trans_mm'], scale=c['scale_mm'])
         contact = load_contact(name, pair, self.contact_mm) if self.contact_mm > 0 else None
         s = pair_to_sample(pair, with_gt=True, contact=contact)
         s['index'] = i

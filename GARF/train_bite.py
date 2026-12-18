@@ -22,6 +22,13 @@
 - 체크포인트(runs/saved_model/{exp}/): last.ckpt(매 epoch), best.ckpt(검증 RMSE 중앙값 최소), epoch_XXXX.ckpt(--save_every마다).
 - 로그: runs/LOG/{exp}/ (tensorboard, log.txt, bite_config.json, pred/, monitor_history.csv). wandb는 쓰지 않습니다.
 - 조기 종료는 없습니다. 정한 epoch를 끝까지 돌고 best.ckpt를 따로 남깁니다.
+
+T-015 선택 (모두 기본 꺼짐. 끄면 이전과 같은 학습):
+  --drop_gap_mm 0.5         train에서 GT 상하악 최소 거리(refine/runs/gt_audit.csv gap_min)가 이 값보다 큰 세트 제외
+  --w_point, --w_pen        최종 자세 추정(x0) 기반 보조 손실 계수 (bite_models.geo_terms). --geo_monitor는 계수 0으로 크기만 기록
+  --aug_mirror p, --aug_partial p   두 턱 좌우 반사, 교합평면 치열 구간 잘라내기 (garf_common.augment_jaws)
+  --ema 0.999               가중치 EMA. EMA로 검증·best.ckpt 선택, 원 가중치는 LOG/{exp}/raw/와 best_raw.ckpt에 따로
+  --val_subset, --val_seed  과적합 검사용 검증 분할, 학습 seed와 다른 검증 잡음 seed
 """
 import argparse
 import json
@@ -34,7 +41,8 @@ import time
 from functools import partial
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from garf_common import HERE, RUNS_DIR, WEIGHTS_DIR, BiteGarfDataset, build_denoiser, collate, make_predict_batch  # noqa: E402
+from garf_common import (GT_AUDIT_CSV, HERE, RUNS_DIR, WEIGHTS_DIR, BiteGarfDataset, build_denoiser,  # noqa: E402
+                         collate, gt_floating_sets, make_predict_batch)
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
@@ -80,7 +88,24 @@ def main():
     ap.add_argument('--n_vis', type=int, default=12)
     ap.add_argument('--step_log_every', type=int, default=50)
     ap.add_argument('--seed', type=int, default=0)
+    # T-015 (기본 꺼짐)
+    ap.add_argument('--drop_gap_mm', type=float, default=0.0, help='>0이면 train에서 GT gap_min > 이 값(mm)인 세트 제외')
+    ap.add_argument('--gt_audit', default=GT_AUDIT_CSV)
+    ap.add_argument('--w_point', type=float, default=0.0)
+    ap.add_argument('--w_pen', type=float, default=0.0)
+    ap.add_argument('--geo_monitor', action='store_true', help='기하 손실 항을 계수 0으로 계산해 크기만 기록')
+    ap.add_argument('--pen_margin_mm', type=float, default=0.0)
+    ap.add_argument('--pen_band_mm', type=float, default=3.0)
+    ap.add_argument('--geo_tweight', default='t', choices=['t', 'none'])
+    ap.add_argument('--aug_mirror', type=float, default=0.0)
+    ap.add_argument('--aug_partial', type=float, default=0.0)
+    ap.add_argument('--aug_keep', default='0.4,0.8')
+    ap.add_argument('--aug_partial_mode', default='both', choices=['both', 'one'])
+    ap.add_argument('--ema', type=float, default=0.0, help='>0이면 가중치 EMA decay')
+    ap.add_argument('--val_subset', default='val')
+    ap.add_argument('--val_seed', type=int, default=None, help='검증 잡음 seed (기본: --seed)')
     a = ap.parse_args()
+    val_seed = a.seed if a.val_seed is None else a.val_seed
 
     import lightning as L
     from lightning.pytorch.loggers import CSVLogger, TensorBoardLogger
@@ -117,10 +142,17 @@ def main():
         r = a.lr_min_ratio
         model.lr_scheduler = partial(torch.optim.lr_scheduler.LambdaLR,
                                      lr_lambda=lambda e: r + (1 - r) * 0.5 * (1 + math.cos(math.pi * e / a.epochs)))
+    geo_on = a.w_point > 0 or a.w_pen > 0 or a.geo_monitor
+    if geo_on:
+        model.set_geo(w_point=a.w_point, w_pen=a.w_pen, monitor=a.geo_monitor, pen_margin_mm=a.pen_margin_mm,
+                      pen_band_mm=a.pen_band_mm, tweight=a.geo_tweight)
     n_param = sum(p.numel() for p in model.parameters())
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
-    train_ds = BiteGarfDataset('train', a.num_points, cut_prob=a.cut_prob, limit=a.limit)
+    exclude = gt_floating_sets(a.drop_gap_mm, 'train', a.gt_audit) if a.drop_gap_mm > 0 else None
+    aug = {'mirror': a.aug_mirror, 'partial': a.aug_partial, 'keep': tuple(float(x) for x in a.aug_keep.split(',')),
+           'partial_mode': a.aug_partial_mode}
+    train_ds = BiteGarfDataset('train', a.num_points, cut_prob=a.cut_prob, limit=a.limit, exclude=exclude, aug=aug)
     dl = torch.utils.data.DataLoader(train_ds, batch_size=a.batch_size, shuffle=True, num_workers=a.num_workers,
                                      collate_fn=collate, pin_memory=True, drop_last=True,
                                      persistent_workers=a.num_workers > 0)
@@ -128,28 +160,68 @@ def main():
     bite = {'points_dir': POINTS_DIR, 'split_csv': SPLIT_CSV, 'rot_mode': 'so3', 'max_deg': 15.0, 'trans_mm': 10.0,
             'scale_mm': SCALE_MM, 'pose_seed': 0, 'limit': a.val_limit}
     tb = TensorBoardLogger(os.path.join(a.runs_dir, 'LOG'), name=a.exp_name, version='', default_hp_metric=False)
-    monitor = ValMonitor(make_predict_batch(model, a.num_steps), log_dir, bite, a.num_points, subset='val', n_vis=a.n_vis,
-                         batch_size=a.val_batch_size, writer=tb.experiment, logger=logging.getLogger('test'))
+    monitor = ValMonitor(make_predict_batch(model, a.num_steps), log_dir, bite, a.num_points, subset=a.val_subset,
+                         n_vis=a.n_vis, batch_size=a.val_batch_size, writer=tb.experiment, logger=logging.getLogger('test'))
+    monitor_raw = None
+    if a.ema > 0:
+        raw_dir = os.path.join(log_dir, 'raw')
+        os.makedirs(raw_dir, exist_ok=True)
+        monitor_raw = ValMonitor(make_predict_batch(model, a.num_steps), raw_dir, bite, a.num_points, subset=a.val_subset,
+                                 n_vis=0, batch_size=a.val_batch_size, writer=None, logger=logging.getLogger('test_raw'))
     conf = {'bite': bite, 'flags': dict(vars(a), model='GARF', n_param=n_param, n_trainable=n_train,
                                         feature_path=feature_ckpt or enc_src, init_path=init_ckpt,
-                                        train_sets=len(train_ds), steps_per_epoch=len(dl))}
+                                        train_sets=len(train_ds), steps_per_epoch=len(dl),
+                                        train_excluded=train_ds.n_excluded, val_seed_used=val_seed)}
     with open(conf_path, 'w', encoding='utf-8') as fp:
         json.dump(conf, fp, ensure_ascii=False, indent=1)
     log.info(f'GARF 파라미터 {n_param / 1e6:.1f}M (학습 {n_train / 1e6:.1f}M), train {len(train_ds)}세트, epoch당 {len(dl)} step, '
              f'val {len(monitor.sets)}세트, 인코더 {"이어 학습" if a.resume else enc_src}'
              f'{"" if a.encoder_lr_ratio is None else f" (학습함, 학습률 ×{a.encoder_lr_ratio})"}, denoiser 시작 {"이어 학습 " + last_ck if a.resume else init_ckpt}')
+    if exclude is not None or train_ds.aug or geo_on or a.ema > 0:
+        log.info(f'T-015 선택: train 제외 {train_ds.n_excluded}세트(gap>{a.drop_gap_mm}mm), 증강 {train_ds.aug}, '
+                 f'기하 손실 {model.geo}, EMA {a.ema or "끔"}, 검증 seed {val_seed}')
 
     best_path = os.path.join(ck_dir, 'best.json')
+    best_raw_path = os.path.join(ck_dir, 'best_raw.json')
 
     class BiteCallback(L.Callback):
         def __init__(self):
             self.best = json.load(open(best_path))['rmse_median'] if os.path.exists(best_path) else math.inf
+            self.best_raw = json.load(open(best_raw_path))['rmse_median'] if os.path.exists(best_raw_path) else math.inf
+            self.ema = None             # EMA 가중치 (float32, model.parameters() 순서)
+            self.ema_loaded = None
+
+        # ---- EMA (T-015)
+        def state_dict(self):
+            return {'ema': [t.cpu() for t in self.ema]} if self.ema is not None else {}
+
+        def load_state_dict(self, state):
+            self.ema_loaded = state.get('ema')
+
+        def on_train_start(self, trainer, pl):
+            if a.ema > 0:
+                params = list(pl.parameters())
+                if self.ema_loaded is not None:
+                    self.ema = [t.to(p.device, torch.float32) for t, p in zip(self.ema_loaded, params)]
+                else:
+                    self.ema = [p.detach().float().clone() for p in params]
+
+        def _swap(self, pl):
+            with torch.no_grad():
+                for p, e in zip(pl.parameters(), self.ema):
+                    tmp = p.detach().float().clone()
+                    p.copy_(e)
+                    e.copy_(tmp)
 
         def on_train_epoch_start(self, trainer, pl):
             self.t0, self.losses, self.n_nan = time.time(), [], 0
             torch.cuda.reset_peak_memory_stats()
 
         def on_train_batch_end(self, trainer, pl, outputs, batch, batch_idx):
+            if self.ema is not None:
+                with torch.no_grad():
+                    params = [p.detach().float() for p in pl.parameters()]
+                    torch._foreach_lerp_(self.ema, params, 1.0 - a.ema)
             loss = float(outputs['loss']) if isinstance(outputs, dict) else float(outputs)
             if math.isfinite(loss):
                 self.losses.append(loss)
@@ -158,22 +230,41 @@ def main():
             if batch_idx % a.step_log_every == 0:
                 log.info(f'Epoch {trainer.current_epoch} Step {batch_idx} Loss: {loss:.4f}')
 
-        def _validate(self, trainer, pl, epoch):
+        def _run_monitor(self, mon, pl, epoch):
             state = (random.getstate(), np.random.get_state(), torch.get_rng_state(), torch.cuda.get_rng_state_all())
-            torch.manual_seed(a.seed)
+            torch.manual_seed(val_seed)
             pl.eval()
             try:
-                out = monitor.run(epoch)
+                return mon.run(epoch)
             finally:
                 pl.train()
                 random.setstate(state[0]); np.random.set_state(state[1])
                 torch.set_rng_state(state[2]); torch.cuda.set_rng_state_all(state[3])
-            r = out.get('rmse_median', math.nan)
-            if math.isfinite(r) and r < self.best:
-                self.best = r
-                trainer.save_checkpoint(os.path.join(ck_dir, 'best.ckpt'))
-                json.dump({'epoch': epoch, 'rmse_median': r, 'rot_median': out.get('rot_median')}, open(best_path, 'w'))
-                log.info(f'best 갱신: epoch {epoch}, 검증 RMSE 중앙값 {r:.3f}mm → best.ckpt')
+
+        def _validate(self, trainer, pl, epoch):
+            if self.ema is not None:            # 원 가중치 먼저 (best_raw), 그 뒤 EMA로 바꿔 검증·best 선택
+                out = self._run_monitor(monitor_raw, pl, epoch)
+                r = out.get('rmse_median', math.nan)
+                if math.isfinite(r) and r < self.best_raw:
+                    self.best_raw = r
+                    trainer.save_checkpoint(os.path.join(ck_dir, 'best_raw.ckpt'))
+                    json.dump({'epoch': epoch, 'rmse_median': r, 'rot_median': out.get('rot_median')},
+                              open(best_raw_path, 'w'))
+                    log.info(f'best_raw 갱신: epoch {epoch}, 원 가중치 검증 RMSE 중앙값 {r:.3f}mm → best_raw.ckpt')
+                self._swap(pl)
+            try:
+                out = self._run_monitor(monitor, pl, epoch)
+                r = out.get('rmse_median', math.nan)
+                if math.isfinite(r) and r < self.best:
+                    self.best = r
+                    trainer.save_checkpoint(os.path.join(ck_dir, 'best.ckpt'))
+                    json.dump({'epoch': epoch, 'rmse_median': r, 'rot_median': out.get('rot_median'),
+                               'weights': 'ema' if self.ema is not None else 'raw'}, open(best_path, 'w'))
+                    log.info(f'best 갱신: epoch {epoch}, 검증 RMSE 중앙값 {r:.3f}mm → best.ckpt'
+                             f'{" (EMA 가중치)" if self.ema is not None else ""}')
+            finally:
+                if self.ema is not None:
+                    self._swap(pl)
 
         def on_train_epoch_end(self, trainer, pl):
             e = trainer.current_epoch
@@ -190,6 +281,12 @@ def main():
             log.info(f'[train] epoch {e}: 손실 {mean:.4f}, lr {lr:.2e}, {sec:.0f}s, GPU 최대 {peak:.1f}GB')
             if self.n_nan:
                 log.warning(f'[train] epoch {e}: NaN 손실 {self.n_nan} step')
+            if pl.geo_log:
+                g = {k: float(np.mean([x[k] for x in pl.geo_log])) for k in pl.geo_log[0]}
+                pl.geo_log.clear()
+                for k, v in g.items():
+                    w.add_scalar(f'train_geo/{k}', v, e)
+                log.info('[geo] epoch {}: '.format(e) + ', '.join(f'{k} {v:.4g}' for k, v in g.items()))
             if e == 0 or (e + 1) % a.val_every == 0 or e + 1 == a.epochs:
                 self._validate(trainer, pl, e)
             trainer.save_checkpoint(last_ck)

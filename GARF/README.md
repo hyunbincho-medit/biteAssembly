@@ -136,6 +136,18 @@ setsid nohup $P -W ignore GARF/train_bite.py --exp_name bite_garf_pub_ft --init_
   이어 학습(`--resume`)하면 저장된 값을 씁니다. 옵션을 빼면 이전과 똑같이 인코더를 고정합니다.
 - 4090: epoch 약 136초, GPU 최대 13.7GB. 46번에는 47번의 `garf` 환경을 같은 경로로 복사해 씁니다(torch 2.8 + cu128, 드라이버 575).
 
+### 학습 전략 선택 (T-015, 모두 기본 꺼짐)
+옵션을 주지 않으면 이전과 같은 학습입니다(첫 배치 입력 해시 동일, 손실은 GPU 비결정성 범위 안에서 같음. [T-015 E001](../tasks/T-015/RESULTS.md)).
+- `--drop_gap_mm 0.5`: train에서 GT 상하악 최소 거리(`refine/runs/gt_audit.csv`의 `gap_min`)가 0.5 mm보다 큰 세트(정답 교합이 뜬 세트, 104개)를 뺍니다. val·test는 그대로입니다.
+- `--w_point a --w_pen b`: upstream forward가 이미 계산하는 최종 자세 추정(x0)으로 보조 손실을 더합니다(`bite_models.geo_terms`).
+  점 손실 = 추정·정답 자세로 옮긴 상악 입력점 사이 평균 거리(mm). 파고듦 손실 = 하악 최근접점 접평면 부호 거리 s(mm)에서 `relu(-s)²`의 평균(하악까지 3 mm 안의 점).
+  둘 다 시점 가중치 1 − σ(σ = 1이 순수 잡음)를 곱합니다. velocity 손실은 그대로입니다. `--geo_monitor`는 계수 0으로 크기만 기록합니다.
+- `--aug_mirror p`: 두 턱 점·법선을 같은 평면으로 반사합니다(GT 좌표). `--aug_partial p --aug_keep 0.4,0.8`: 교합평면(`base_cut_params.csv`의 p0, n, e1) 위 치열 각도에서
+  연속 구간만 남깁니다(`--aug_partial_mode both`는 두 턱에 같은 구간). 남는 점이 턱당 점 수보다 적으면 중복 추출합니다.
+- `--ema 0.999`: 가중치 EMA. 검증과 `best.ckpt` 선택은 EMA 가중치로 하고, 원 가중치는 `LOG/{exp}/raw/`와 `best_raw.ckpt`에 따로 남깁니다.
+- `--val_seed`: 검증 잡음 seed(기본은 `--seed`). `--val_subset train`은 과적합 검사용입니다.
+- 평가·비교·자동 실행: `t015_eval.py`(osi 20단계 답 1개 → 후처리 none·`w07_a15_lp`, full·cut), `t015_compare.py`(동일 사례 짝 bootstrap), `t015_pipeline.py`(E002~E008 순차 실행). 결과는 `runs/t015/`에 둡니다.
+
 ## 모니터링 (BiTr·RPF와 같음)
 - 텍스트: `runs/*.out`, `runs/LOG/{exp}/log.txt`의 `[train]`, `[val]` 줄
 - TensorBoard (`runs/LOG/{exp}`):
