@@ -4,6 +4,8 @@
 
 [T-012 고정·가변 해상도 실험 계획](../tasks/T-012/TASK.md)은 BACKLOG다. E001~E007은 계획 번호이며 현재 실행 0건이다. 실제 착수 후 [결과 기록](../tasks/T-012/RESULTS.md)과 아래 인덱스를 함께 갱신한다.
 
+[T-013 Eda](../tasks/T-013/TASK.md)는 BACKLOG다. E001~E008은 예정 번호이며 실행 0건이다. E003 공개 가중치 미세조정의 [결과](../tasks/T-013/RESULTS.md)를 보고한 뒤 E004 Scratch를 진행한다.
+
 | Experiment ID | 비교 단위 | 검증 |
 |---|---|---|
 | [T-001-E001](../tasks/T-001/RESULTS.md#t-001-e001) | split_v1 무결성 | Verified |
