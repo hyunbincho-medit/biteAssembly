@@ -21,6 +21,7 @@ def build() -> None:
             [sys.executable, "tools/extract_weights.py"], cwd=ROOT, check=True
         )
     name = "BiteAlignment"
+    dist = ROOT / "dist" / "1.1.1"
     args = [
         sys.executable,
         "-m",
@@ -33,7 +34,7 @@ def build() -> None:
         "--workpath",
         str(ROOT / "build"),
         "--distpath",
-        str(ROOT / "dist" / "1.1.0"),
+        str(dist),
         "--paths",
         str(ROOT.parent),
         "--name",
@@ -62,7 +63,7 @@ def build() -> None:
     ):
         args.extend(["--exclude-module", module])
     subprocess.run(args + ["main.py"], cwd=ROOT, check=True)
-    out = ROOT / "dist" / "1.1.0" / name
+    out = dist / name
     (out / "weights").mkdir(exist_ok=True)
     shutil.copy2(weights, out / "weights" / weights.name)
     from stage import stage

@@ -2,7 +2,9 @@
 
 사내 연구용 Windows 데스크톱 프로그램입니다. 하악을 기준으로 상악의 초기 자세를 예측합니다. 자동 정렬 결과와 표면 거리만으로 실제 교합이나 관통 여부를 확정할 수 없습니다. 원본 스캔과 결과를 함께 확인하세요.
 
-## 한국어 설치 마법사
+**v1.1.1은 포터블 배포본입니다.** `dist\1.1.1\BiteAlignment\BiteAlignment.exe`를 실행하면 창 제목에 1.1.1이 표시되고, 스캔 데이터 영역에 **meditMesh XFORM 적용**이 기본으로 체크됩니다. 기존 v1.1.0 설치본에는 이 변경과 상악 원본 복귀 시 AI 위치를 유지하는 수정이 포함되지 않습니다.
+
+## 한국어 설치 마법사 (v1.1.0)
 
 설치본을 전달할 때는 `installer` 아래의 `BiteAlignment_Setup_v1.1.0.exe`를 복사합니다. SHA-256 확인용 `.sha256` 파일은 선택 사항입니다. 아래의 `dist` 폴더는 포터블 방식에 사용합니다.
 
@@ -19,7 +21,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BiteAlignment_Setup_v1.1.0.exe
 
 ## 포터블 배포본 실행
 
-1. `dist\1.1.0\BiteAlignment` 폴더 **전체**를 로컬 디스크에 복사합니다. `BiteAlignment.exe`, `_internal`, `weights`의 상대 위치를 유지하세요.
+1. `dist\1.1.1\BiteAlignment` 폴더 **전체**를 로컬 디스크에 복사합니다. `BiteAlignment.exe`, `_internal`, `weights`의 상대 위치를 유지하세요.
 2. `BiteAlignment.exe`를 실행합니다. Python, 원본 학습 저장소, 네트워크 연결은 실행에 필요하지 않습니다.
 3. 상악과 하악 버튼에서 각각 한 파일을 선택하거나 끌어 놓습니다. 파일 두 개를 한 번에 놓으면 첫 파일의 턱을 지정합니다. 지원 확장자는 STL, PLY, meditMesh입니다.
 4. **AI 자동 정렬**을 누릅니다. 기본은 CUDA 우선입니다. GPU를 사용할 수 없거나 GPU 연산에 실패하면 CPU로 시도합니다. 장치 선택에서 CPU를 강제할 수 있습니다. 취소는 처리 단계 사이에 반영됩니다.

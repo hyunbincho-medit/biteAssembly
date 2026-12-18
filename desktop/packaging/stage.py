@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def stage(root: Path) -> None:
-    dest = root / "dist/1.1.0/BiteAlignment"
+    dest = root / "dist/1.1.1/BiteAlignment"
     if not (dest / "BiteAlignment.exe").exists():
         raise FileNotFoundError("Build BiteAlignment.exe before staging.")
     # torch.utils.checkpoint imports this helper eagerly even for inference.

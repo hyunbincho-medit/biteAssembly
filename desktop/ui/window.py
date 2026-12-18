@@ -89,7 +89,7 @@ def row(layout, *items):
 class MainWindow(Adjustments, QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Bite Alignment 1.1.0    |    연구용")
+        self.setWindowTitle("Bite Alignment 1.1.1    |    연구용")
         self.resize(1400, 900)
         self.setMinimumSize(960, 660)
         self.setStyleSheet(STYLE)
