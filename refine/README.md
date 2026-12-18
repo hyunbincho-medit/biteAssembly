@@ -8,6 +8,8 @@
 |---|---|
 | `gt_check.py` | GT에서 출발했을 때 거의 움직이지 않는지, GT를 일부러 어긋나게 했을 때 되돌아오는지 확인 (train 300세트) |
 | `apply_garf.py` | GARF 답(`GARF/infer_study.py`의 답 K개)에 후처리를 적용하고, 후처리 설정과 답 고르기 방식을 비교 |
+| `gt_audit.py` | 데이터 점검: 4,275세트 GT 교합의 이상 신호 (상하악이 떠 있음, 한쪽만 닿음, 파고듦) |
+| `review_pack.py` | 데이터 점검: GT와 모델 답을 블라인드 A/B로 나란히 그린 검토 그림과 판정지 |
 
 ## 알고리즘 (`bitedata/refine.py`)
 
@@ -96,3 +98,27 @@ $P refine/apply_garf.py --exp_name bite_garf_pub_ft --subset test --configs osi1
   이 13세트를 빼도 RMSE 중앙값은 1.54 → 0.92 mm입니다.
 - '후처리 없음'은 같은 답에서 잰 값입니다. `GARF/README.md` 표의 ft + one-step 초기화(1.57 mm)와는 잡음 seed가 달라 조금 다릅니다.
 - 시간: 답 1개 생성 세트당 약 0.2초(RTX 4090), 후처리 세트당 CPU 한 코어로 약 1초(46번, 평가 포함).
+
+## 데이터 점검 (`gt_audit.py`, `review_pack.py`)
+
+```bash
+$P refine/gt_audit.py                       # → refine/runs/gt_audit.csv (4,275세트)
+$P refine/review_pack.py --batch test       # → refine/runs/review/test/ (그림, 판정지, 정답표)
+```
+
+- `gt_audit.py`: full 점으로 GT 교합에서 상악 점 → 하악 접평면 부호 거리를 재고, 메쉬 점검 결과(`data/eda_out/clean_all/base_cut_qc.csv`)를 붙입니다.
+  - `gap_min`: 상하악 가장 가까운 점 거리. 크면 GT에서 턱이 떠 있습니다.
+  - `contact_frac`, `pen05_frac`, `s_p01`: 맞닿은 점 비율, 0.5 mm 넘게 파고든 점 비율, 부호 거리 1% 지점.
+  - `contact_shift`: 맞닿은 점의 중심이 가까운 점 전체의 중심에서 떨어진 정도. 크면 한쪽만 닿습니다.
+- `review_pack.py`: 세트마다 GT와 모델 답을 자세 A·B로 무작위 배치하고, 접촉 지도와 단면 3개(어금니 앞뒤, 좌·우 옆)로 그립니다.
+  - 그림에는 세트 이름 대신 검토 번호(R001…)만 씁니다. 판정 기준(`criteria.md`)은 그림을 보기 전에 정합니다.
+  - 정답표(`key.csv`)는 판정이 끝날 때까지 열지 않습니다. 정답표·그림·판정지는 `refine/runs/`에만 두고 git에 넣지 않습니다.
+  - `--batch test`는 46번에만 있는 3모델 비교 결과(`RPF/runs/compare3/in/bite_garf_pub_k5_test_full.csv`, git 제외)를 읽습니다.
+    GARF 실패(RMSE > 5 mm) 전부와 같은 수의 성공 세트(무작위, seed 0)를 섞습니다.
+- 정적 그림이라 미세한 어긋남(0.5 mm 안팎)과 부분 스캔은 판단이 어렵습니다. 1차 선별용이며, GT 오류 확정에는 원래 교합 기록이나 전문가 3D 확인이 필요합니다.
+
+### 점검 결과 (탐색 자료)
+
+- GT 상하악 최소 거리 > 0.5 mm인 세트는 130세트입니다(train 104, val 13, test 13). 0.8 mm 초과는 102세트입니다.
+  기존 메쉬 점검의 `bite_review`(파고듦 기준)에는 이 가운데 한 세트도 들어 있지 않습니다. 새 정리 기준 후보이며, 아직 split에는 반영하지 않았습니다.
+- test 블라인드 검토(GARF 실패 31세트 + 성공 31세트)에서 GT 오류로 본 세트는 모두 상하악이 떠 있는 유형이었습니다.
