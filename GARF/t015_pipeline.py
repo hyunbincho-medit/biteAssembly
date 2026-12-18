@@ -28,7 +28,9 @@ sys.path.insert(0, HERE)
 from t015_compare import compare  # noqa: E402
 
 PY = sys.executable
-D = os.path.join(HERE, 'runs', 't015')
+D = os.environ.get('T015_DIR', os.path.join(HERE, 'runs', 't015'))
+SAVED = os.environ.get('T015_SAVED', os.path.join(HERE, 'runs', 'saved_model'))
+DRY = os.environ.get('T015_DRY')          # 건식 실행(점검용): 명령 대신 가짜 결과를 만듦
 STATE = os.path.join(D, 'state')
 LOGS = os.path.join(D, 'logs')
 EVAL = os.path.join(D, 'eval')
@@ -101,7 +103,39 @@ def wait_gpu():
         waited += 300
 
 
+def dry_run(cmd):
+    import numpy as np
+    import pandas as pd
+    rng = np.random.default_rng(abs(hash(' '.join(cmd))) % 2 ** 32)
+    arg = {cmd[i]: cmd[i + 1] for i in range(len(cmd) - 1) if cmd[i].startswith('--')}
+    if 'GARF/train_bite.py' in cmd:
+        d = os.path.join(SAVED, arg['--exp_name'])
+        os.makedirs(d, exist_ok=True)
+        json.dump({'epoch': 1, 'rmse_median': float(rng.uniform(1.6, 1.8))}, open(os.path.join(d, 'best.json'), 'w'))
+        if '--ema' in arg:
+            json.dump({'epoch': 1, 'rmse_median': 1.7}, open(os.path.join(d, 'best_raw.json'), 'w'))
+        return 0
+    out = os.path.join(EVAL, f'{arg["--out_name"]}_{arg["--subset"]}')
+    os.makedirs(out, exist_ok=True)
+    base = np.random.default_rng(0).lognormal(0.5, 0.6, 428)
+    summ = []
+    for v in ('full', 'cut'):
+        rows = []
+        for st, f in (('none', 1.0), ('w07_a15_lp', 0.6)):
+            r = base * f * rng.uniform(0.9, 1.05) + rng.normal(0, 0.05, 428)
+            rows += [{'set': f's{i}', 'setting': st, 'rmse_mm': x} for i, x in enumerate(r)]
+            summ.append({'variant': v, 'setting': st, 'rmse_median': float(np.median(r)), **{k: 0.0 for k in (
+                'rmse_mean', 'rmse_p90', 'rmse_p95', 'lt1', 'lt2', 'lt5', 'n_gt5', 'rot_median', 'trans_median', 'rot_gt90',
+                'pen_frac_median', 'signed_p01_median', 'deep_p01_frac_succ', 'rmse_median_nofloat')}})
+        pd.DataFrame(rows).to_csv(os.path.join(out, f'rows_{v}.csv'), index=False, encoding='utf-8-sig')
+    pd.DataFrame(summ).to_csv(os.path.join(out, 'summary.csv'), index=False, encoding='utf-8-sig')
+    return 0
+
+
 def run(cmd, out_path):
+    if DRY:
+        log('건식: ' + ' '.join(cmd[1:4]))
+        return dry_run(cmd)
     wait_gpu()
     log('실행: ' + ' '.join(cmd))
     t0 = time.time()
@@ -128,7 +162,7 @@ def train(stage, exp, flags, epochs, seed=0, val_seed=None):
            '--seed', str(seed), *c['common'], *flags]
     if val_seed is not None:
         cmd += ['--val_seed', str(val_seed)]
-    last = os.path.join(HERE, 'runs', 'saved_model', exp, 'last.ckpt')
+    last = os.path.join(SAVED, exp, 'last.ckpt')
     if os.path.exists(last):
         log(f'{exp}: last.ckpt가 있어 이어 학습')
         cmd.append('--resume')
@@ -138,9 +172,9 @@ def train(stage, exp, flags, epochs, seed=0, val_seed=None):
         log(f'{exp}: 실패, last.ckpt에서 한 번 더 이어 학습')
         rc = run(cmd + ([] if '--resume' in cmd else ['--resume']), os.path.join(LOGS, exp + '.out'))
     info['returncode'] = rc
-    bj = os.path.join(HERE, 'runs', 'saved_model', exp, 'best.json')
+    bj = os.path.join(SAVED, exp, 'best.json')
     info['best'] = json.load(open(bj)) if os.path.exists(bj) else None
-    bjr = os.path.join(HERE, 'runs', 'saved_model', exp, 'best_raw.json')
+    bjr = os.path.join(SAVED, exp, 'best_raw.json')
     info['best_raw'] = json.load(open(bjr)) if os.path.exists(bjr) else None
     info['ok'] = rc == 0 and info['best'] is not None
     mark(stage, info)
