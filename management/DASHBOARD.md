@@ -1,19 +1,17 @@
 # biteAssembly 연구 대시보드
 
-업무 최근 갱신 2026-12-18 11:05 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
+업무 최근 갱신 2026-12-18 13:42 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
 
 ## Executive Summary
 
-**업무 14건 · 실험·검토 기록 38건**　BACKLOG 3 · PAUSED 2 · REVIEW 6 · UNKNOWN 3
+**업무 14건 · 실험·검토 기록 49건**　IN_PROGRESS 2 · PAUSED 2 · REVIEW 7 · UNKNOWN 3
 
-진행 확인 핵심 0건 · 보조 0건 · 동시 작업 수 제한 없음
+진행 확인 핵심 2건 · 보조 0건 · 동시 작업 수 제한 없음
 
-- **성과**　46번 기존 GARF ft + OSI 후처리에서 test full 428건의 RMSE 중앙값은 1.559 → 0.944 mm로 줄고, 5 mm 초과는 18 → 19건으로 늘었다. 채택 전 검토가 필요하다.
-- **진행**　12월 18일 09:53 KST에 사용자 요청으로 47·160번 학습과 자동 실행을 종료했다. [VoxelMIP 인계 기록](../tasks/T-005/RESULTS.md)에서 채택 모델과 중단된 회전 실험을 구분했다. 45번의 [T-012 고정·가변 해상도 연구](../tasks/T-012/TASK.md)를 P1 BACKLOG로 등록했다. 학습은 시작하지 않았다.
-- **신규 등록**　[T-013 Eda](../tasks/T-013/TASK.md)는 46번에서 공개 가중치 미세조정 결과를 먼저 확보한 뒤 Scratch와 비교할 계획이다. 장비 배정과 실행은 미확정이다.
-- **MOCA**　[T-014](../tasks/T-014/TASK.md)를 등록했다. 공식 ShapeVAE의 한국 사용 권한은 미확인이다. 47번은 후보이며 학습은 미실행이다.
-- **상태 참고**　[T-012](../tasks/T-012/STATUS.md)와 [T-013](../tasks/T-013/STATUS.md)의 담당자 진행 보고가 기존 등록부보다 최신이다. 아래 집계는 총괄 확인 전 상태를 포함한다.
-- **결정 요청**　후처리의 큰 오차, 초기화 대조와 분할 유지 방침을 우선 검토한다. 새 학습을 시작하지 않았다.
+- **진행**　12월 18일 13:42 KST 집계. 46번 Eda와 47번 MOCA 변형은 공개 가중치 본 학습 중이다. 45번 C4 두 조건은 종료돼 검토로 옮겼다. 160번에서 연산 PID는 관측되지 않았다.
+- **[VoxelMIP](../tasks/T-012/RESULTS.md#t-012-e009)**　C4 검증 128건에서 96³ → 160³로 바꾸면 평균 RMSE는 21.70 → 21.21 mm, 90° 초과는 33 → 26건으로 줄었지만 중앙값은 17.67 → 18.32 mm로 악화됐다. C5 미세조정도 96³ 고정·160³ 고정·160³ 가변 순서로 평균 5.107·8.338·11.688 mm였다. C4 평균 차이의 신뢰구간은 −1.439~+0.417 mm로 0을 포함한다. 해상도 확대만으로 일관된 개선을 확인하기 어렵다.
+- **[Eda](../tasks/T-013/RESULTS.md#t-013-e003)**　파일럿에서 BB가 Match2L보다 중앙값이 낮아 BB를 선택했다. 본 학습 EMA 검증 428건의 full RMSE 중앙값은 5회 4.680 → 10회 4.044 mm다. 10회에 90° 초과는 0.9%다.
+- **[MOCA 변형](../tasks/T-014/RESULTS.md#t-014-e002)**　고정 RPF PTv3 인코더를 사용했다. 60회 파일럿 검증 128건에서 학습률 3e-4의 RMSE 중앙값은 공개 초기화 5.75 mm, 무작위 초기화 36.37 mm다. 본 학습 성능은 별도 평가한다. 모델별 검증 조건이 달라 이번 결과는 test 순위에 반영하지 않았다.
 
 ## Active Tasks
 
@@ -25,27 +23,29 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-004](../tasks/T-004/TASK.md) | GARF 사전학습·미세조정·추론 | P1 | 47·46 | [REVIEW](../tasks/T-004/STATUS.md) | — | [ft + OSI full 1.5672 mm 확인](../tasks/T-004/RESULTS.md) | OSI off val 대조와 선택 순서 확인 | 2026-12-18 09:46 |
 | [T-005](../tasks/T-005/TASK.md) | VoxelMIP 방향·Flow 대조 | P1 | 160·47 | [PAUSED](../tasks/T-005/STATUS.md) | — | [C5 E010 5.139 mm · 회전 실험 중단](../tasks/T-005/RESULTS.md) | 새 실험 기준과 재개 파일 구분 | 2026-12-18 10:03 |
 | [T-008](../tasks/T-008/TASK.md) | GT 품질과 블라인드 검토 | P1 | 46·Host | [UNKNOWN](../tasks/T-008/STATUS.md) | — | [46번 판정지도 양쪽 62행 공란](../tasks/T-008/RESULTS.md) | 별도 판정 완료본 확인 | 2026-12-18 09:46 |
+| [T-012](../tasks/T-012/TASK.md) | VoxelMIP 고해상도 및 Adaptive Voxel Spacing 연구 | P1 | 45 | [REVIEW](../tasks/T-012/STATUS.md) | — | [C4 96³·160³ 완료 · 평균 21.70 / 21.21 mm](../tasks/T-012/RESULTS.md) | 중앙값 악화와 회전 실패 감소 검토 | 2026-12-18 13:42 |
+| [T-013](../tasks/T-013/TASK.md) | Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 46 | [IN_PROGRESS](../tasks/T-013/STATUS.md) | T-013-E003 | [BB 본 학습 · 10회 EMA 중앙값 4.044 mm](../tasks/T-013/RESULTS.md) | 최적·최종 가중치 검증 후 Scratch 대조 | 2026-12-18 13:42 |
 | [T-002](../tasks/T-002/TASK.md) | BiTr 기준 모델 | P2 | 47 | [REVIEW](../tasks/T-002/STATUS.md) | — | [full 중앙값 6.6482 mm 확인](../tasks/T-002/RESULTS.md) | compare3의 점 추출·입력 조건 대조 | 2026-12-18 09:46 |
 | [T-003](../tasks/T-003/TASK.md) | RPF 접촉 사전학습과 정렬 | P2 | 46 | [REVIEW](../tasks/T-003/STATUS.md) | — | [기본 4.2342 / 접촉 3.5267 mm](../tasks/T-003/RESULTS.md) | 학습량 차이와 중단 이력 검토 | 2026-12-18 09:46 |
 | [T-006](../tasks/T-006/TASK.md) | VoxelMIP 해상도 대조 | P2 | 160·47 | [PAUSED](../tasks/T-006/STATUS.md) | — | [격자 단위 검사 통과 · 대조 학습 미실행](../tasks/T-006/RESULTS.md) | 기준 가중치·장비·실행 승인 확인 | 2026-12-18 10:03 |
 | [T-007](../tasks/T-007/TASK.md) | GARF 접촉 기반 후처리 | P2 | 46 | [REVIEW](../tasks/T-007/STATUS.md) | — | [후처리 test 1.559 → 0.944 mm](../tasks/T-007/RESULTS.md) | 5 mm 초과 증가 및 GT 의존 검토 | 2026-12-18 09:46 |
 | [T-009](../tasks/T-009/TASK.md) | Windows GARF 추론·평가 도구 | P2 | Host | [UNKNOWN](../tasks/T-009/STATUS.md) | UNKNOWN | [1.1.0 검증 기록, 1.1.1 로컬](../tasks/T-009/RESULTS.md) | 1.1.1 검증 기록과 가중치 대응 확인 | 2026-12-18 09:32 |
+| [T-014](../tasks/T-014/TASK.md) | MOCA 교합 정렬 학습 및 RPF 비교 | P2 | 47 | [IN_PROGRESS](../tasks/T-014/STATUS.md) | T-014-E003 | [PTv3 변형 · 파일럿 중앙값 5.75 mm](../tasks/T-014/RESULTS.md) | 본 학습 검증 후 동일 예산 무작위 초기화 대조 | 2026-12-18 13:42 |
 | [T-010](../tasks/T-010/TASK.md) | RPF TorchScript 이식 | P3 | 46 | [REVIEW](../tasks/T-010/STATUS.md) | — | [full 중앙값 4.1101 mm 확인](../tasks/T-010/RESULTS.md) | cut 저하와 원본 대조 검토 | 2026-12-18 09:46 |
-| [T-011](../tasks/T-011/TASK.md) | 공용 VoxelMIP 컨테이너 | P3 | 45 | [UNKNOWN](../tasks/T-011/STATUS.md) | — | [접속 성공 · RTX A6000 두 장 확인](../tasks/T-011/RESULTS.md) | 학습 전 준비 상태·배정 확인 | 2026-12-18 09:49 |
+| [T-011](../tasks/T-011/TASK.md) | 공용 VoxelMIP 컨테이너 | P3 | 45 | [UNKNOWN](../tasks/T-011/STATUS.md) | — | [T-012 학습 관측 · 격리 검증 미확인](../tasks/T-011/RESULTS.md) | 격리 검증 근거 확인 | 2026-12-18 09:49 |
 
 ## Resource Status
 
 | 장비 | GPU 또는 문서 기본값 | 연결 | GPU 사용률 · 메모리 | 실제 학습 · 가용성 | 이력·계획 |
 |---|---|---|---|---|---|
 | Host | RTX 3060 Ti | 로컬 | 10% · 3,737/8,192 MiB | 조회된 연산 PID 없음 · 배정 여유 UNKNOWN | T-001·008·009 |
-| 46 | RTX 4090 | SSH 성공 | 0% · 15/24,564 MiB | 연산 PID 없음 · 예약 여부 미확인 | T-004·007 검토 대기 · T-013 예정 |
-| 47 | RTX 3090 | SSH 성공 | 0% · 41/24,576 MiB | C5 회전 후보 23/40에서 중단 | T-005-E013 중단 · T-014 후보(미예약) |
-| 160 | TITAN RTX | SSH 성공 | 0% · 19/24,576 MiB | C4 회전 대조군 10/40에서 중단 | T-005-E014 |
-| 45 · VoxelMIP 컨테이너 | RTX A6000 × 2 | SSH 성공 | 각 0% · 1/49,140 MiB | VoxelMIP 실행 미관측 · 예약 여부 미확인 | T-011 환경 · T-012 예정 |
+| 46 | RTX 4090 | SSH 성공 | 87% · 18,509/24,564 MiB | Eda BB 13회차 진행 | T-013-E003 |
+| 47 | RTX 3090 | SSH 성공 | 89% · 16,372/24,576 MiB | MOCA 변형 1/200회 완료 시점 | T-014-E003 |
+| 160 | TITAN RTX | SSH 성공 | 0% · 19/24,576 MiB | 연산 PID 없음 | 예약 여부 미확인 |
+| 45 · GPU 0 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | C4 96³ 60회 종료 | T-012-E008 |
+| 45 · GPU 1 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | C4 160³ 60회 종료 | T-012-E009 |
 
-Host는 12월 18일 09:28 무렵 nvidia-smi 단일 관측이다. 현재 WSL 사용자 프로세스 목록에서도 학습을 식별하지 못했다. Windows 전체 또는 원격의 유휴 상태를 뜻하지 않는다. [서버 이력](../README.md)은 12월 15일 기록이고 [컨테이너 구성](../docker/voxelmip/README.md)은 배포 명세다.
-
-45번은 컨테이너 내부 GPU 0·1만 확인했다. 문서상 호스트 기본값은 2·3이며 실제 대응은 미확인이다. 47·160번은 사용자 요청으로 09:53에 학습·관리·대기 작업을 종료했다. GPU 수치는 관측 시점이며 새 작업 배정은 미확정이다. 46번은 마지막 후처리 작업이 08:43에 종료됐다.
+Host 수치는 09:28 무렵의 관측이다. GPU 사용률만으로 배정 가능 여부를 판단하지 않는다.
 
 ## Experiment Leaderboard
 
@@ -70,7 +70,7 @@ Host는 12월 18일 09:28 무렵 nvidia-smi 단일 관측이다. 현재 WSL 사�
 
 ## Review Required
 
-사용자 검토 3/3 · 총괄 검토 대기 T-002, T-003, T-010
+사용자 검토 3/3 · 총괄 검토 대기 T-002, T-003, T-010, T-012
 
 | 대상 | 판단 이유 | 선택지와 비용 | 추천과 근거 |
 |---|---|---|---|
@@ -87,8 +87,5 @@ Host는 12월 18일 09:28 무렵 nvidia-smi 단일 관측이다. 현재 WSL 사�
 | T-004 ft의 OSI 유무를 val에서 대조 | P1 | 추론 초기화 효과 분리 | 기존 결과 중복 확인, 가중치·K·seed·step 고정, 실행 승인 |
 | T-005 E012 정규화 후 큰 회전 실패 분석 | P2 | 90° 초과 14건의 원인 분리 | 검증 사례만 사용 · 실행 승인 |
 | T-007 보정 전후 실패 분석 | P1 | 정밀도 개선과 악화 동시 파악 | 기존 담당 확인, train/val 전용 계획, 승인 |
-| T-012 VoxelMIP 고해상도 및 Adaptive Voxel Spacing 연구 | P1 | 고정·가변 간격에 따른 정밀도와 자원 비용 비교 | T-005 E010, T-006 설계, T-011 환경 |
-| T-013 Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 공개 가중치 미세조정의 정확도·수렴 효과 검증 | T-001 분할, T-002·003·004 비교 |
-| T-014 MOCA 교합 정렬 학습 및 RPF 비교 | P2 | 형상 토큰과 공동 자세 예측의 정렬 효과 검증 | T-001 분할, T-003 기준, 인코더 사용권 |
 
 생성 원본은 [업무 등록부](TASKS.md)와 연결된 관리 표다. [갱신 방법](HARNESS_RULES.md).

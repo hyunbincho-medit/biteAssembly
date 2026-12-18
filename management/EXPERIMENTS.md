@@ -2,11 +2,7 @@
 
 기존 결과에 소급 발급했고, 실행이 확인된 새 실험을 추가한다. 각 ID에서 가설과 연결된 업무의 상세 기록·대조·한계로 이동한다. 기존 파일 이름은 바꾸지 않았다. 확인된 과거 비교 단위에 부여한 ID이며 세부 seed·회차는 같은 비교 안에서 관리한다. 계획만 확인된 실험에는 완료값을 부여하지 않는다. 중단된 T-005-E013·E014는 완료 결과에 포함하지 않는다.
 
-[T-012 고정·가변 해상도 실험 계획](../tasks/T-012/TASK.md)은 BACKLOG다. E001~E007은 계획 번호이며 현재 실행 0건이다. 실제 착수 후 [결과 기록](../tasks/T-012/RESULTS.md)과 아래 인덱스를 함께 갱신한다.
-
-[T-013 Eda](../tasks/T-013/TASK.md)는 BACKLOG다. E001~E008은 예정 번호이며 실행 0건이다. E003 공개 가중치 미세조정의 [결과](../tasks/T-013/RESULTS.md)를 보고한 뒤 E004 Scratch를 진행한다.
-
-[T-014 MOCA](../tasks/T-014/TASK.md)는 BACKLOG다. E001~E006은 계획 번호이며 실행 0건이다. 인코더 사용권과 원본·변형 여부를 [결과 기록](../tasks/T-014/RESULTS.md)에 명시한다.
+[VoxelMIP](../tasks/T-012/RESULTS.md)의 C5 세 조건과 C4 두 조건은 파일럿을 마쳤다. [Eda](../tasks/T-013/RESULTS.md)와 [MOCA 변형](../tasks/T-014/RESULTS.md)은 E003 진행 중이다. 아래에는 진행 중인 실험도 포함한다.
 
 | Experiment ID | 비교 단위 | 검증 |
 |---|---|---|
@@ -48,6 +44,17 @@
 | [T-009-E001](../tasks/T-009/RESULTS.md#t-009-e001) | 원본 이식 대조 | Preliminary |
 | [T-009-E002](../tasks/T-009/RESULTS.md#t-009-e002) | 1.1.0 앱 검증 | Preliminary |
 | [T-010-E001](../tasks/T-010/RESULTS.md#t-010-e001) | RPF .pt seed 0 | Preliminary |
+| [T-012-E001](../tasks/T-012/RESULTS.md#t-012-e001) | C5 96³ 고정 · val 평균 5.107 mm | Preliminary |
+| [T-012-E003](../tasks/T-012/RESULTS.md#t-012-e003) | C5 160³ 고정 · 8.338 mm | Preliminary |
+| [T-012-E007](../tasks/T-012/RESULTS.md#t-012-e007) | C5 160³ 가변 · 11.688 mm | Preliminary |
+| [T-012-E008](../tasks/T-012/RESULTS.md#t-012-e008) | C4 96³ 무작위 초기화 · val 평균 21.696 mm | Preliminary |
+| [T-012-E009](../tasks/T-012/RESULTS.md#t-012-e009) | C4 160³ 무작위 초기화 · val 평균 21.207 mm | Preliminary |
+| [T-013-E001](../tasks/T-013/RESULTS.md#t-013-e001) | Eda 공개 가중치 적재·좌표 검사 · 담당자 보고 | Preliminary |
+| [T-013-E002](../tasks/T-013/RESULTS.md#t-013-e002) | Eda Match2L 및 BB 파일럿 · BB 선택 | Preliminary |
+| [T-013-E003](../tasks/T-013/RESULTS.md#t-013-e003) | Eda BB 미세조정 · 진행 | Preliminary |
+| [T-014-E001](../tasks/T-014/RESULTS.md#t-014-e001) | MOCA PTv3 변형 · 적재 검사와 기준선 | Preliminary |
+| [T-014-E002](../tasks/T-014/RESULTS.md#t-014-e002) | MOCA 변형 파일럿 · 공개 초기화 3e-4 선택 | Preliminary |
+| [T-014-E003](../tasks/T-014/RESULTS.md#t-014-e003) | MOCA 변형 미세조정 · 진행 | Preliminary |
 
 ## Leaderboard
 
