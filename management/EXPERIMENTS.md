@@ -55,6 +55,9 @@
 | [T-014-E001](../tasks/T-014/RESULTS.md#t-014-e001) | MOCA PTv3 변형 · 적재 검사와 기준선 | Preliminary |
 | [T-014-E002](../tasks/T-014/RESULTS.md#t-014-e002) | MOCA 변형 파일럿 · 공개 초기화 3e-4 선택 | Preliminary |
 | [T-014-E003](../tasks/T-014/RESULTS.md#t-014-e003) | MOCA 변형 미세조정 · 진행 | Preliminary |
+| [T-015-E001](../tasks/T-015/RESULTS.md#t-015-e001) | GARF 기준선 재평가 및 옵션 검사 · 진행 | Unverified |
+| [T-016-E001](../tasks/T-016/RESULTS.md#t-016-e001) | VoxelMIP Stage 2 A1 Small · 진행 | Unverified |
+| [T-016-E002](../tasks/T-016/RESULTS.md#t-016-e002) | VoxelMIP Stage 2 A2 Base · 진행 | Unverified |
 
 ## Leaderboard
 
