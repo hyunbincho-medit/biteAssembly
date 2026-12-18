@@ -1,0 +1,34 @@
+# agent 권한으로 실행하는 sshd 설정 (root 아님)
+Port 2222
+ListenAddress 0.0.0.0
+HostKey /home/agent/.sshd/ssh_host_ed25519_key
+PidFile /tmp/sshd.pid
+
+# 키 인증만 허용. 키 파일은 호스트에서 읽기 전용으로 마운트한다(agent가 키를 추가할 수 없음).
+AuthorizedKeysFile /etc/agent/authorized_keys
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PermitRootLogin no
+AllowUsers agent
+UsePAM no
+StrictModes yes
+MaxAuthTries 3
+LoginGraceTime 30
+
+# 터널·포워딩 차단 (컨테이너를 사내망 우회 경로로 쓰지 못하게)
+AllowTcpForwarding no
+AllowStreamLocalForwarding no
+AllowAgentForwarding no
+GatewayPorts no
+PermitTunnel no
+X11Forwarding no
+PermitUserEnvironment no
+PermitUserRC no
+
+ClientAliveInterval 60
+ClientAliveCountMax 5
+LogLevel VERBOSE
+PrintMotd no
+Subsystem sftp internal-sftp
