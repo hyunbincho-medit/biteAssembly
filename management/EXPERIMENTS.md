@@ -34,8 +34,8 @@
 | [T-005-E010](../tasks/T-005/RESULTS.md#t-005-e010) | C5 표면점 손실 | Preliminary |
 | [T-005-E011](../tasks/T-005/RESULTS.md#t-005-e011) | C4 큰 회전 증강 | Preliminary |
 | [T-005-E012](../tasks/T-005/RESULTS.md#t-005-e012) | C5 공통 자세 대조 | Preliminary |
-| [T-005-E013](../tasks/T-005/RESULTS.md#t-005-e013) | C5 회전 손실 | Unverified |
-| [T-005-E014](../tasks/T-005/RESULTS.md#t-005-e014) | C4 회전 손실 | Unverified |
+| [T-005-E013](../tasks/T-005/RESULTS.md#t-005-e013) | C5 회전 손실 · 후보 23/40 중단 | Unverified |
+| [T-005-E014](../tasks/T-005/RESULTS.md#t-005-e014) | C4 회전 손실 · 대조 10/40 중단 | Unverified |
 | [T-007-E001](../tasks/T-007/RESULTS.md#t-007-e001) | ft 후처리 val | Preliminary |
 | [T-007-E002](../tasks/T-007/RESULTS.md#t-007-e002) | ft 후처리 test | Preliminary |
 | [T-008-E001](../tasks/T-008/RESULTS.md#t-008-e001) | 블라인드 검토 묶음 | Unverified |
@@ -59,5 +59,7 @@
 | 위 실행 + 후처리 | T-007-E002 | test full | 0.944 | −0.615 vs E011 | UNKNOWN | Preliminary |
 | Voxel C4 | T-005-E004 | val 고정 | 7.00 | 기준 | 138 ms, 160 | Preliminary |
 | Voxel C5 | T-005-E005 | val 고정 | 5.51 | −1.49 vs C4 | 101 ms, 47 | Preliminary |
+| Voxel C5 이동 손실 | T-005-E009 | val 고정 | 5.33 | −0.18 vs E005 | 101 ms, 47 | Preliminary |
+| Voxel C5 표면 손실 | T-005-E010 | val 고정 | 5.14 | −0.19 vs E009 | 101 ms, 47 | Preliminary |
 
 후처리 적용 시 5 mm 초과는 18 → 19건이다. E011 시간은 해당 실행의 생성 시간만 포함한다. ¹ A + OSI는 CSV 원값 차이를 반올림했다. 그 외 표의 차이는 문서의 표시값 기준이다. Voxel 시간은 20단계 배치 4 기준이다. GARF 문서의 3090 약 0.5~0.6초는 20단계 참고치로, 각 실행별 시간은 미확인이다. A/B/ft 결과 근거는 [GARF 비교표](../GARF/README.md), C4·C5는 [검증 비교](../VoxelMIP/reports/C4_C5_COMPARISON.md)다. 이전 compare3 보고서의 다른 학습·생성 조건은 T-002~004 상세 기록에 분리했다.
