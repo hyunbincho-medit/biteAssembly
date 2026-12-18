@@ -43,7 +43,7 @@ DEFAULT_CFG = {
     'epochs_e006': 300,
     'ema': 0.999,
     'drop': ['--drop_gap_mm', '0.5'],
-    'geo': ['--w_point', '0.005', '--w_pen', '1.0'],           # E001: 시작 시 vec 손실의 약 1/3씩
+    'geo': ['--w_point', '0.02', '--w_pen', '0.2'],            # E001 파일럿 4가지 비교로 결정
     'aug': ['--aug_mirror', '0.5', '--aug_partial', '0.2', '--aug_keep', '0.4,0.8', '--aug_partial_mode', 'both'],
     'e008_seeds': [1, 2],
 }
