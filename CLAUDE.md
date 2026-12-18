@@ -1,0 +1,5 @@
+# biteAssembly
+
+@AGENTS.md
+
+위 파일을 자동으로 불러오지 않는 환경에서는 직접 읽는다. [공통 규칙](management/HARNESS_RULES.md)과 배정된 업무 지시를 따른다. 등록부와 대시보드는 총괄이 관리한다.
