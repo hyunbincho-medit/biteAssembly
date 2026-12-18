@@ -6,6 +6,8 @@
 
 [T-013 Eda](../tasks/T-013/TASK.md)는 BACKLOG다. E001~E008은 예정 번호이며 실행 0건이다. E003 공개 가중치 미세조정의 [결과](../tasks/T-013/RESULTS.md)를 보고한 뒤 E004 Scratch를 진행한다.
 
+[T-014 MOCA](../tasks/T-014/TASK.md)는 BACKLOG다. E001~E006은 계획 번호이며 실행 0건이다. 인코더 사용권과 원본·변형 여부를 [결과 기록](../tasks/T-014/RESULTS.md)에 명시한다.
+
 | Experiment ID | 비교 단위 | 검증 |
 |---|---|---|
 | [T-001-E001](../tasks/T-001/RESULTS.md#t-001-e001) | split_v1 무결성 | Verified |
