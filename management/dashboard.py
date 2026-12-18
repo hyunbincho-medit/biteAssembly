@@ -79,11 +79,7 @@ def render():
     counts = Counter(r[5] for r in entries)
     running = Counter(r[2] for r in entries if r[5] == "IN_PROGRESS")
     pending = [r[0] for r in entries if r[5] == "REVIEW" and r[0] not in picked]
-    limits = f"진행 확인 핵심 {running['핵심']}/3 · 보조 {running['보조']}/1"
-    if running["핵심"] > 3 or running["보조"] > 1:
-        limits += " · 동시 실행 한도 초과"
-    if counts["REVIEW"] >= 3:
-        limits += " · 검토 한도 도달, 신규 착수보다 기존 검토 우선"
+    progress = f"진행 확인 핵심 {running['핵심']}건 · 보조 {running['보조']}건 · 동시 작업 수 제한 없음"
     active = ["| ID | 연구명 | 우선 | PC | 상태 | 현재 실험 | 최근 결과 | 다음 작업 | 갱신 KST |",
               "|---|---|---|---|---|---|---|---|---|"]
     for tid, name, _, priority, pc, state, current, result, step, _, date in sorted(
@@ -106,7 +102,7 @@ def render():
         "## Executive Summary",
         f"**업무 {len(entries)}건 · 실험·검토 기록 {exp_count}건**　" +
         " · ".join(f"{key} {value}" for key, value in sorted(counts.items())),
-        limits, section("TASKS", "Summary"),
+        progress, section("TASKS", "Summary"),
         "## Active Tasks", "PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 실험이 확인되지 않은 경우다. ID·상태·결과에서 상세 기록을 연다.",
         "\n".join(active), "## Resource Status", resources, "## Experiment Leaderboard",
         leaders, "## Review Required",
