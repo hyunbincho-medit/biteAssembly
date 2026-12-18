@@ -10,6 +10,7 @@ biteAssembly/
 ├─ requirements.txt                  numpy, lz4
 ├─ meditmesh/                        meditMesh 읽기 (2장)
 ├─ bitedata/                         모델 공통 데이터: 점 추출, 분할, 입력 자세, 평가 지표, 3D 뷰어 (10장)
+├─ refine/                           접촉 기반 후처리: 확인·적용 스크립트 (refine/README.md)
 ├─ align/                            정리에 쓴 코드 (8장)
 │  └─ cache_all/seg/                 치아 분할 결과 (6장, git 제외)
 ├─ data/
@@ -242,6 +243,7 @@ pip install -r requirements.txt pandas scipy tqdm
 | `metrics.py` | 회전 오차(°), 이동 오차(mm), 상악 점 RMSE(mm), 근사 교합 지표(접촉·파고듦) |
 | `monitor.py` | 학습 중 검증(`ValMonitor`)과 테스트 평가(`evaluate_sets`). 모델은 예측 함수 하나만 넘기면 tensorboard 지표와 세트별 예측 CSV가 남음 |
 | `viewer.py`, `viewer/` | 전처리한 점을 보는 3D 뷰어 |
+| `refine.py` | 접촉 기반 후처리: 모델이 낸 상악 자세를 파고듦·접촉 기준으로 조금 고침 (학습 없음, [refine/README.md](refine/README.md)) |
 
 약속: 기준 턱(ref) = 하악, 움직일 턱(src) = 상악. 검증·테스트 입력 자세는 `pose_rng(세트 이름, seed)`로 고정되어 모든 모델이 같은 입력을 받습니다.
 

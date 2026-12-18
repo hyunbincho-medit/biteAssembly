@@ -169,6 +169,7 @@ $P GARF/infer_study.py --exp_name bite_garf_pub --subset test --configs osi1_s20
   참고용 상한 `oracle{K}`는 정답에 가장 가까운 답이라 실제로는 쓸 수 없습니다.
 - 결과: `runs/eval/infer_study/{exp}_{subset}/` (`summary.csv`, 설정·방식별 세트 지표, 답 K개 자세 `*_samples.npz`).
 - 설정은 검증 세트로만 고르고 test는 마지막에 한 번만 씁니다.
+- 이 답에 접촉 기반 후처리를 더할 수 있습니다([refine/README.md](../refine/README.md)). 현재 가장 좋은 조합은 `bite_garf_pub_ft` + one-step 초기화 + 20스텝 + 답 1개 + 후처리 `w07_a15_lp`로, test full RMSE 중앙값 0.94 mm, <2 mm 75.7%입니다.
 
 ## 결과
 
