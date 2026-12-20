@@ -1,17 +1,29 @@
 # biteAssembly 연구 대시보드
 
-업무 최근 갱신 2026-12-18 14:30 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
+업무 최근 갱신 2026-12-21 08:17 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
 
 ## Executive Summary
 
-**업무 16건 · 실험·검토 기록 52건**　IN_PROGRESS 4 · PAUSED 2 · REVIEW 7 · UNKNOWN 3
+**업무 16건 · 실험·검토 기록 440건**　IN_PROGRESS 1 · PAUSED 2 · REVIEW 10 · UNKNOWN 3
 
-진행 확인 핵심 4건 · 보조 0건 · 동시 작업 수 제한 없음
+진행 확인 핵심 1건 · 보조 0건 · 동시 작업 수 제한 없음
 
-- **진행**　12월 18일 14:30 KST 기준 핵심 업무 4건을 병행한다. Eda는 46번에서 160번으로 옮겨 재개했다. 46번은 [GARF 학습 전략 검사](../tasks/T-015/STATUS.md), 45번은 [VoxelMIP Stage 2](../tasks/T-016/STATUS.md) 두 조건을 실행 중이다.
-- **[VoxelMIP](../tasks/T-012/RESULTS.md#t-012-e009)**　C4 검증 128건에서 96³ → 160³로 바꾸면 평균 RMSE는 21.70 → 21.21 mm, 90° 초과는 33 → 26건으로 줄었지만 중앙값은 17.67 → 18.32 mm로 악화됐다. C5 미세조정도 96³ 고정·160³ 고정·160³ 가변 순서로 평균 5.107·8.338·11.688 mm였다. C4 평균 차이의 신뢰구간은 −1.439~+0.417 mm로 0을 포함한다. 해상도 확대만으로 일관된 개선을 확인하기 어렵다.
-- **[Eda](../tasks/T-013/RESULTS.md#t-013-e003)**　파일럿에서 BB가 Match2L보다 중앙값이 낮아 BB를 선택했다. 본 학습 EMA 검증 428건의 full RMSE 중앙값은 5회 4.680 → 10회 4.044 → 15회 3.76 mm다. 재개 시 GPU와 데이터 순서 난수 상태가 달라졌다.
-- **[MOCA 변형](../tasks/T-014/RESULTS.md#t-014-e002)**　고정 RPF PTv3 인코더를 사용했다. 60회 파일럿 검증 128건에서 학습률 3e-4의 RMSE 중앙값은 공개 초기화 5.75 mm, 무작위 초기화 36.37 mm다. 47번 본 학습 75회 검증 중앙값은 3.71 mm다. 모델별 검증 조건이 달라 이번 결과는 test 순위에 반영하지 않았다.
+**12월 21일 08:17 KST**　45번 VoxelMIP는 07:13에 마지막 실험까지 마쳤다. 46번 GARF는 마지막 seed 학습 중이다. 47번 MOCA와 160번 Eda는 주말 대기열이 끝나 검토로 이관했다. [장비별 관측 근거](MACHINES.md#12월-21일-월요일-관측)
+
+**주말 테스트 결과**　동일한 크기의 full 테스트 428건에서 접촉 후처리까지 적용한 결과다. RMSE 중앙값은 MOCA가 가장 낮았고, 평균과 5 mm 초과 건수는 GARF가 가장 낮았다.
+
+| 모델과 실험 | 생성한 답 수 | 중앙값 | 평균 | 5 mm 초과 |
+|---|---:|---:|---:|---:|
+| [MOCA 변형 E016](../tasks/T-014/RESULTS.md#t-014-최종-test-평가) | 10 | 0.816 mm | 1.947 mm | 43건 (10.0%) |
+| [GARF E007](../tasks/T-015/RESULTS.md#t-015-e007) | 1 | 0.914 mm | 1.456 mm | 12건 (2.8%) |
+| [Eda E008](../tasks/T-013/RESULTS.md#t-013-e008) | 10 | 1.077 mm | 1.685 mm | 22건 (5.1%) |
+
+모델별 입력, 추론 단계, 답 선택 및 후처리 조건이 다르다. 표는 각 구성의 관측 결과이며 동일한 연산 예산으로 비교한 순위는 아니다.
+
+- **MOCA**　회전 앙상블과 medoid10을 사용했다. 후처리로 중앙값은 1.70 → 0.816 mm로 낮아졌지만 5 mm 초과율은 4.9% → 10.0%로 높아졌다. [E020](../tasks/T-014/RESULTS.md#t-014-e020) 선택 규칙은 검증 데이터에서만 평가했다. 세 번째 test 사용은 미승인이다.
+- **GARF**　같은 설정으로 재평가한 기존 모델 대비 5 mm 초과가 20 → 12건으로 줄었다. 후처리 후 중앙값 차이의 95% 신뢰구간은 −0.109~+0.032 mm다. [E008](../tasks/T-015/RESULTS.md#t-015-e008) 마지막 seed 학습은 담당자 추산 11시 전후 종료 예정이다.
+- **Eda**　단일 답의 full 중앙값은 공개 가중치 미세조정 2.442 mm, 무작위 초기화 2.968 mm였다. 추가 실험의 목표 틈 0.2 mm는 검증 중앙값을 낮췄으나 큰 오차는 줄지 않았다.
+- **VoxelMIP**　[실험 352건](../tasks/T-016/REPORTS.md)이 끝났다. 사전 지정한 학습 seed 3개에서 A1~A6 모두 본 학습 기준을 통과하지 못했다. 추가 47개 seed의 전체 구조 비교와 마지막 seed의 일부 구조 비교는 탐색 결과로 분리했다.
 
 ## Active Tasks
 
@@ -24,15 +36,15 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-005](../tasks/T-005/TASK.md) | VoxelMIP 방향·Flow 대조 | P1 | 160·47 | [PAUSED](../tasks/T-005/STATUS.md) | — | [C5 E010 5.139 mm · 회전 실험 중단](../tasks/T-005/RESULTS.md) | 새 실험 기준과 재개 파일 구분 | 2026-12-18 10:03 |
 | [T-008](../tasks/T-008/TASK.md) | GT 품질과 블라인드 검토 | P1 | 46·Host | [UNKNOWN](../tasks/T-008/STATUS.md) | — | [46번 판정지도 양쪽 62행 공란](../tasks/T-008/RESULTS.md) | 별도 판정 완료본 확인 | 2026-12-18 09:46 |
 | [T-012](../tasks/T-012/TASK.md) | VoxelMIP 고해상도 및 Adaptive Voxel Spacing 연구 | P1 | 45 | [REVIEW](../tasks/T-012/STATUS.md) | — | [C4 96³·160³ 완료 · 평균 21.70 / 21.21 mm](../tasks/T-012/RESULTS.md) | 중앙값 악화와 회전 실패 감소 검토 | 2026-12-18 13:42 |
-| [T-013](../tasks/T-013/TASK.md) | Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 160 | [IN_PROGRESS](../tasks/T-013/STATUS.md) | T-013-E003 | [BB 20회 학습 · 15회 EMA 중앙값 3.76 mm](../tasks/T-013/RESULTS.md) | 재개 이후 검증과 데이터 순서 영향 확인 | 2026-12-18 14:30 |
-| [T-016](../tasks/T-016/TASK.md) | VoxelMIP Stage 2 구조 개선과 양악 Attention 효과 | P1 | 45 | [IN_PROGRESS](../tasks/T-016/STATUS.md) | T-016-E001, T-016-E002 | [A1 Small·A2 Base 파일럿 진행](../tasks/T-016/RESULTS.md) | 동일 seed의 CNN 및 Attention 차단 조건 대조 | 2026-12-18 14:30 |
+| [T-013](../tasks/T-013/TASK.md) | Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 160 | [REVIEW](../tasks/T-013/STATUS.md) | — | [test full 후처리 1.077 mm · 5 mm 초과 22건](../tasks/T-013/RESULTS.md) | 목표 틈 0.2 mm를 다른 자세 seed로 검증 | 2026-12-21 07:00 |
+| [T-016](../tasks/T-016/TASK.md) | VoxelMIP Stage 2 구조 개선과 양악 Attention 효과 | P1 | 45 | [REVIEW](../tasks/T-016/STATUS.md) | — | [352건 종료 · 본 학습 기준 통과 후보 없음](../tasks/T-016/RESULTS.md) | 사전 판정과 추가 탐색 결과 검토 | 2026-12-21 08:17 |
 | [T-002](../tasks/T-002/TASK.md) | BiTr 기준 모델 | P2 | 47 | [REVIEW](../tasks/T-002/STATUS.md) | — | [full 중앙값 6.6482 mm 확인](../tasks/T-002/RESULTS.md) | compare3의 점 추출·입력 조건 대조 | 2026-12-18 09:46 |
 | [T-003](../tasks/T-003/TASK.md) | RPF 접촉 사전학습과 정렬 | P2 | 46 | [REVIEW](../tasks/T-003/STATUS.md) | — | [기본 4.2342 / 접촉 3.5267 mm](../tasks/T-003/RESULTS.md) | 학습량 차이와 중단 이력 검토 | 2026-12-18 09:46 |
 | [T-006](../tasks/T-006/TASK.md) | VoxelMIP 해상도 대조 | P2 | 160·47 | [PAUSED](../tasks/T-006/STATUS.md) | — | [격자 단위 검사 통과 · 대조 학습 미실행](../tasks/T-006/RESULTS.md) | 기준 가중치·장비·실행 승인 확인 | 2026-12-18 10:03 |
 | [T-007](../tasks/T-007/TASK.md) | GARF 접촉 기반 후처리 | P2 | 46 | [REVIEW](../tasks/T-007/STATUS.md) | — | [후처리 test 1.559 → 0.944 mm](../tasks/T-007/RESULTS.md) | 5 mm 초과 증가 및 GT 의존 검토 | 2026-12-18 09:46 |
 | [T-009](../tasks/T-009/TASK.md) | Windows GARF 추론·평가 도구 | P2 | Host | [UNKNOWN](../tasks/T-009/STATUS.md) | UNKNOWN | [1.1.0 검증 기록, 1.1.1 로컬](../tasks/T-009/RESULTS.md) | 1.1.1 검증 기록과 가중치 대응 확인 | 2026-12-18 09:32 |
-| [T-014](../tasks/T-014/TASK.md) | MOCA 교합 정렬 학습 및 RPF 비교 | P2 | 47 | [IN_PROGRESS](../tasks/T-014/STATUS.md) | T-014-E003 | [PTv3 변형 77/200회 · 75회 중앙값 3.71 mm](../tasks/T-014/RESULTS.md) | 최적·최종 가중치 검증 후 무작위 초기화 대조 | 2026-12-18 14:30 |
-| [T-015](../tasks/T-015/TASK.md) | GARF 학습 전략 개선 | P2 | 46 | [IN_PROGRESS](../tasks/T-015/STATUS.md) | T-015-E001 | [ft 재평가 · 16세트 과적합 검사 진행](../tasks/T-015/RESULTS.md) | 기본 설정과 EMA 재개 검증 | 2026-12-18 14:30 |
+| [T-014](../tasks/T-014/TASK.md) | MOCA 교합 정렬 학습 및 RPF 비교 | P2 | 47 | [REVIEW](../tasks/T-014/STATUS.md) | — | [E016 후처리 full 0.816 mm · 5 mm 초과 43건](../tasks/T-014/RESULTS.md) | E020 선택 규칙과 test 재사용 여부 검토 | 2026-12-21 07:00 |
+| [T-015](../tasks/T-015/TASK.md) | GARF 학습 전략 개선 | P2 | 46 | [IN_PROGRESS](../tasks/T-015/STATUS.md) | T-015-E008 | [seed 2 학습 중 · epoch 84 검증 중앙값 1.62 mm](../tasks/T-015/RESULTS.md) | 마지막 학습 후 대조군과 검증 결과 비교 | 2026-12-21 08:17 |
 | [T-010](../tasks/T-010/TASK.md) | RPF TorchScript 이식 | P3 | 46 | [REVIEW](../tasks/T-010/STATUS.md) | — | [full 중앙값 4.1101 mm 확인](../tasks/T-010/RESULTS.md) | cut 저하와 원본 대조 검토 | 2026-12-18 09:46 |
 | [T-011](../tasks/T-011/TASK.md) | 공용 VoxelMIP 컨테이너 | P3 | 45 | [UNKNOWN](../tasks/T-011/STATUS.md) | — | [T-012 학습 관측 · 격리 검증 미확인](../tasks/T-011/RESULTS.md) | 격리 검증 근거 확인 | 2026-12-18 09:49 |
 
@@ -41,17 +53,17 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | 장비 | GPU 또는 문서 기본값 | 연결 | GPU 사용률 · 메모리 | 실제 학습 · 가용성 | 이력·계획 |
 |---|---|---|---|---|---|
 | Host | RTX 3060 Ti | 로컬 | 10% · 3,737/8,192 MiB | 조회된 연산 PID 없음 · 배정 여유 UNKNOWN | T-001·008·009 |
-| 46 | RTX 4090 | SSH 성공 | 0% · 14,015/24,564 MiB | GARF 기하 손실 과적합 검사 | T-015-E001 |
-| 47 | RTX 3090 | SSH 성공 | 79% · 23,020/24,576 MiB | MOCA 변형 77/200회 완료 | T-014-E003 |
-| 160 | TITAN RTX | SSH 성공 | 86% · 17,083/24,576 MiB | Eda BB 재개 · 20회 학습 완료 | T-013-E003 |
-| 45 · GPU 0 | RTX A6000 | SSH 성공 | 96% · 3,654/49,140 MiB | A1 Small | T-016-E001 |
-| 45 · GPU 1 | RTX A6000 | SSH 성공 | 96% · 3,718/49,140 MiB | A2 Base | T-016-E002 |
+| 46 | RTX 4090 | SSH 성공 | 75% · 16,975/24,564 MiB | E004 설정 seed 2 · 마지막 학습 | T-015-E008 |
+| 47 | RTX 3090 | SSH 성공 | 0% · 38/24,576 MiB | 연산 PID 없음 · 04:17 종료 | T-014 검토 |
+| 160 | TITAN RTX | SSH 성공 | 0% · 16/24,576 MiB | 연산 PID 없음 · 05:13 종료 | T-013 검토 |
+| 45 · GPU 0 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | A4 종료 · 07:13 | T-016 검토 |
+| 45 · GPU 1 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | A2 종료 · 07:11 | T-016 검토 |
 
-Host 수치는 09:28 무렵의 관측이다. GPU 사용률만으로 배정 가능 여부를 판단하지 않는다.
+Host 수치는 12월 18일 09:28 관측이다. GPU 사용률은 순간값이며 연산 PID 부재만으로 신규 배정 가능 여부를 확정하지 않는다.
 
 ## Experiment Leaderboard
 
-아래는 조건별 대표 결과다. OSI는 one-step 초기화, 수치는 상악 RMSE(mm)다. test는 428건, pose_seed 0, full/cut 순서의 중앙값이다. VoxelMIP는 하악 고정 val 428건 평균이다. Δ는 각각 같은 행에 표시한 기준과의 차이로 음수가 개선이다. 서로 다른 표본·초기화·GPU의 단일 순위는 산출하지 않는다.
+아래는 조건별 대표 결과다. OSI는 one-step 초기화, 수치는 상악 RMSE(mm)다. test는 428건, full/cut 순서의 중앙값이다. VoxelMIP는 하악 고정 val 428건 평균이다. Δ는 각각 같은 행에 표시한 기준과의 차이로 음수가 개선이다. 서로 다른 표본·초기화·GPU의 단일 순위는 산출하지 않는다.
 
 | 모델 | 실험 | 조건 | RMSE mm | Δ mm / 기준 | 쌍당 시간 | 검증 |
 |---|---|---|---|---|---|---|
@@ -63,20 +75,25 @@ Host 수치는 09:28 무렵의 관측이다. GPU 사용률만으로 배정 가�
 | GARF ft + OSI | T-004-E009 | test | 1.57 / 1.45 | −0.23 / −0.11 vs ft | UNKNOWN | Preliminary |
 | GARF ft + OSI 별도 실행 | T-004-E011 | test full | 1.559 | 후처리 기준 | 생성 204 ms | Preliminary |
 | 위 실행 + 후처리 | T-007-E002 | test full | 0.944 | −0.615 vs E011 | UNKNOWN | Preliminary |
+| Eda BB | T-013-E008 | test K1 · BB | 2.442 / 2.136 | Scratch 2.968 / 2.679 | 660 / 630 ms | Preliminary |
+| Eda BB + 후처리 | T-013-E008 | test full K10 | 1.077 | 첫 답과 단계·답 수 다름 | UNKNOWN | Preliminary |
+| MOCA 변형 + 회전 앙상블·후처리 | T-014-E016 | test 2차 K10 | 0.816 / 0.780 | full 5 mm 초과 43건 | UNKNOWN | Preliminary |
+| GARF 종합 | T-015-E007 | test K1 | 1.330 / 1.227 | ft 재평가 1.561 / 1.452 | UNKNOWN | Preliminary |
+| GARF 종합 + 후처리 | T-015-E007 | test K1 | 0.914 / 0.772 | ft 재평가 0.949 / 0.820 | UNKNOWN | Preliminary |
 | Voxel C4 | T-005-E004 | val 고정 | 7.00 | 기준 | 138 ms, 160 | Preliminary |
 | Voxel C5 | T-005-E005 | val 고정 | 5.51 | −1.49 vs C4 | 101 ms, 47 | Preliminary |
 | Voxel C5 이동 손실 | T-005-E009 | val 고정 | 5.33 | −0.18 vs E005 | 101 ms, 47 | Preliminary |
 | Voxel C5 표면 손실 | T-005-E010 | val 고정 | 5.14 | −0.19 vs E009 | 101 ms, 47 | Preliminary |
 
-후처리 적용 시 5 mm 초과는 18 → 19건이다. E011 시간은 해당 실행의 생성 시간만 포함한다. ¹ A + OSI는 CSV 원값 차이를 반올림했다. 그 외 표의 차이는 문서의 표시값 기준이다. Voxel 시간은 20단계 배치 4 기준이다. GARF 문서의 3090 약 0.5~0.6초는 20단계 참고치로, 각 실행별 시간은 미확인이다. A/B/ft 결과 근거는 [GARF 비교표](../GARF/README.md), C4·C5는 [검증 비교](../VoxelMIP/reports/C4_C5_COMPARISON.md)다. 이전 compare3 보고서의 다른 학습·생성 조건은 T-002~004 상세 기록에 분리했다.
+T-007에서 후처리 적용 시 5 mm 초과는 18 → 19건이다. E011 시간은 해당 실행의 생성 시간만 포함한다. ¹ A + OSI는 CSV 원값 차이를 반올림했다. 그 외 표의 차이는 문서의 표시값 기준이다. Voxel 시간은 20단계 배치 4 기준이다. GARF 문서의 3090 약 0.5~0.6초는 20단계 참고치로, 각 실행별 시간은 미확인이다. A/B/ft 결과 근거는 [GARF 비교표](../GARF/README.md), C4·C5는 [검증 비교](../VoxelMIP/reports/C4_C5_COMPARISON.md)다. 이전 compare3 보고서의 다른 학습·생성 조건은 T-002~004 상세 기록에 분리했다.
 
 ## Review Required
 
-사용자 검토 3/3 · 총괄 검토 대기 T-002, T-003, T-010, T-012
+사용자 검토 3/3 · 총괄 검토 대기 T-002, T-003, T-004, T-010, T-012, T-013, T-016
 
 | 대상 | 판단 이유 | 선택지와 비용 | 추천과 근거 |
 |---|---|---|---|
-| T-004 | ft의 OSI on/off val 대조 미확인 | OSI 적용 기록 활용 또는 대조 검증 후 확정 | 추론 단계 대조만 확인돼 인과 판단 보류 |
+| T-014 | 후처리 후 5 mm 초과율 4.9% → 10.0% | E020을 검증 범위에 유지하거나 저장된 test 결과로 3차 평가 | 추가 test 사용을 보류하고 별도 검증에서 큰 오차 감소가 재현되는지 확인 |
 | T-001 | 품질 후보 29건 | v1 유지 시 비교 연속성, 제외 시 재분할·재평가 비용 | v1 보존, 품질 판정 후 별도 버전 검토 |
 | T-007 | 후처리 후 중앙값 개선과 큰 오차 증가 | 적용 시 중앙값 감소, 보류 시 실패 검토 가능 | val에서 악화 사례와 GT 의존성부터 확인 |
 
