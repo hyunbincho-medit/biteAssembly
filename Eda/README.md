@@ -13,7 +13,11 @@ bite에서는 조각 0이 하악, 조각 1이 상악입니다. 출력은 상악 
 | `upstream/` | 원본 clone (commit 1bcbebe, 라이선스 없음, 고치지 않음, git 제외) |
 | `eda_common.py` | 경로, bitedata 쌍 → Eda 조각 변환(좌표 약속은 파일 머리말), 데이터셋, 모델 만들기·가중치 점검 적재, 생성 루프 |
 | `check_bite.py` | E001 점검: 가중치 해시·호환, 좌표 복원, noise σ, GT 누수, 등변성, zero-shot, 메모리 |
-| `train_bite.py` | 학습(미세조정·Scratch). upstream train_epoch과 같은 손실·최적화·EMA, 검증은 val만 |
+| `train_bite.py` | 학습(미세조정·Scratch). upstream train_epoch과 같은 손실·최적화·EMA, 검증은 val만. `--init_ckpt`(체크포인트에서 새 실험), `--lr_sched cosine`(기본 고정) |
+| `eval_bite.py` | val/test 평가(test는 `--allow_test`일 때만), BiTr·RPF·GARF와 같은 결과 형식 |
+| `infer_study.py` | 추론 비교: 시간 격자(lin·poly·exp) × 적분 차수 × 단계 수 × 답 K개 고르기(first·medoid·mean, 참고 oracle). 답 K개 저장 |
+| `refine_eda.py` | infer_study 답에 접촉 기반 후처리(`bitedata/refine.py`, `refine/apply_garf.py` 함수 재사용) × 고르기(minE 포함) |
+| `refine_select.py` | 후처리 설정 1개에 대해 후처리 전·후 자세를 저장하고, 후처리 뒤 자세끼리 거리로 답 고르기(medoidP·rmedoidP·modeP) 비교(T-013 E013, 기각) |
 | `env/` | `eda` 환경 설치 스크립트와 정확한 버전 기록 |
 | `runs/` | 공개 가중치(`weights/LOG/`), 로그(`LOG/`), 체크포인트(`saved_model/`), 점검(`check/`) (git 제외) |
 

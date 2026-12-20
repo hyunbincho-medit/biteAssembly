@@ -4,6 +4,8 @@
   python Eda/train_bite.py --exp_name e003_ft_match2l --init Match2L --epochs 200                # 공개 가중치 미세조정
   python Eda/train_bite.py --exp_name e004_scratch --init none --epochs 200                      # Scratch 대조
   python Eda/train_bite.py --exp_name e003_ft_match2l --resume                                   # last.pt에서 이어서
+  python Eda/train_bite.py --exp_name e009_cool --init_ckpt runs/saved_model/e003_ft_bb/last.pt --epochs 20 \
+         --lr_sched cosine --val_first 0                                                          # 학습률 냉각 이어 학습 (새 실험)
   python Eda/train_bite.py --exp_name of1 --init Match2L --limit 1 --repeat 200 --val_subset train --val_limit 1   # 과적합 검사
 
 - 모델: upstream Eda(v0.1 기본 구조, 법선 입력). --init: Match2L | Match2Z | BB | kitti3 | kitti4 | none | 파일.
@@ -17,6 +19,8 @@
 - 선택: --select(model | ema)의 full val 상악 RMSE 중앙값 최소. 차이 1e-3mm 이하이면 회전 중앙값이 작은 쪽, 그래도 같으면 앞 epoch.
 - 체크포인트(runs/saved_model/{exp}/): last.pt(매 epoch), best.pt, epoch_XXXX.pt(--save_every).
   키: model, ema, optimizer, scaler, epoch, noise_sigma, flags. 공개 가중치에서 시작하면 EMA도 그 값에서 시작합니다.
+- --init_ckpt: 다른 실험의 학습 체크포인트에서 model·EMA(--init_opt 1이면 optimizer·GradScaler도)를 가져와 새 실험으로 시작.
+- --lr_sched cosine: step마다 lr → lr_min 코사인 감소(이 실험의 epochs 기준). 기본 const는 upstream과 같음.
 - 로그: runs/LOG/{exp}/ (tensorboard, log.txt, bite_config.json, pred/val_XXXX_{model|ema}.csv, val_history.csv)
 """
 import argparse
@@ -92,6 +96,10 @@ def main():
     ap.add_argument('--runs_dir', default=RUNS_DIR)
     ap.add_argument('--init', default='Match2L')
     ap.add_argument('--resume', action='store_true')
+    ap.add_argument('--init_ckpt', default='', help='학습 체크포인트(.pt)에서 model·EMA를 가져와 새 실험 시작')
+    ap.add_argument('--init_opt', type=int, default=1, help='--init_ckpt일 때 optimizer·GradScaler 상태도 가져옴')
+    ap.add_argument('--lr_sched', default='const', help='const(upstream) | cosine')
+    ap.add_argument('--lr_min', type=float, default=0.0)
     ap.add_argument('--epochs', type=int, default=200)
     ap.add_argument('--bs', type=int, default=10)
     ap.add_argument('--lr', type=float, default=1e-4)
@@ -144,7 +152,8 @@ def main():
 
     args = build_args(noise_sigma=a.noise_sigma, ema_decay=a.ema_decay, ema_step=a.ema_step, use_amp=not a.no_amp,
                       lr=a.lr, num_points=a.num_points)
-    model, init_path = build_model(args, None if a.resume else a.init)
+    init_ck = getattr(a, 'init_ckpt', '') if not a.resume else ''
+    model, init_path = build_model(args, None if (a.resume or init_ck) else a.init)
     model = model.cuda()
     ema = ExponentialMovingAverage(model.parameters(), decay=a.ema_decay)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.weight_decay)
@@ -158,6 +167,16 @@ def main():
         start_epoch, best = ck['epoch'] + 1, ck['best']
         init_path = ck['flags'].get('init_path')
         log.info(f'이어 학습: {last_path} (epoch {ck["epoch"]} 다음부터)')
+    elif init_ck:
+        ick = torch.load(init_ck, map_location='cpu')
+        model.load_state_dict(ick['model'])
+        ema.load_state_dict(ick['ema'])
+        if a.init_opt:
+            opt.load_state_dict(ick['optimizer'])
+            scaler.load_state_dict(ick['scaler'])
+        init_path = os.path.abspath(init_ck)
+        log.info(f'체크포인트에서 새 실험 시작: {init_path} (epoch {ick["epoch"]}, optimizer {"포함" if a.init_opt else "새로"})')
+        del ick
     n_param = sum(p.numel() for p in model.parameters())
 
     train_ds = BiteEdaDataset('train', args, num_points=a.num_points, cut_prob=a.cut_prob, limit=a.limit)
@@ -255,6 +274,10 @@ def main():
                 d1, d2 = model(PC, PC.time, graph_list=gl, bi_graph_list=bl)
                 loss, r_loss, t_loss = regress_loss(deg2=d2, deg1=d1, gt_deg2=PC.gt_deg2, gt_deg1=PC.gt_deg1,
                                                     distance_weight=args.distance_weight)
+            if getattr(a, 'lr_sched', 'const') == 'cosine':
+                frac = (step + epoch * len(dl)) / max(a.epochs * len(dl), 1)
+                for pg in opt.param_groups:
+                    pg['lr'] = a.lr_min + (a.lr - a.lr_min) * 0.5 * (1 + math.cos(math.pi * frac))
             opt.zero_grad()
             scaler.scale(loss).backward()
             if a.clip > 0:
@@ -283,6 +306,7 @@ def main():
         w.add_scalar('sys/gpu_peak_gb', peak, epoch)
         w.add_scalar('sys/train_nan', n_nan, epoch)
         w.add_scalar('sys/loss_scale', scaler.get_scale(), epoch)
+        w.add_scalar('train_epoch/lr', opt.param_groups[0]['lr'], epoch)
         log.info(f'[train] epoch {epoch}: 손실 {mean:.4f}, {sec:.0f}s, GPU 최대 {peak:.1f}GB, NaN {n_nan}, '
                  f'scale {scaler.get_scale():.0f}')
         if (epoch + 1) % a.val_every == 0 or epoch + 1 == a.epochs:
