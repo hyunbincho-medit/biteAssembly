@@ -52,12 +52,19 @@ LATENTS_PER_M2 = 10000.0    # 원본 data 설정
 MIN_TOKENS, MAX_TOKENS, TOKEN_QUANTUM = 192, 512, 8
 N_SURF = 2500               # 턱마다 인코더가 보는 표면 점 수(= 토큰 후보). RPF 학습과 같은 수
 LOCAL_FEAT_DIM = 64
+# 실험 옵션 (train/eval이 bite_config.json의 flags로 설정; 기본값 = E001~E003 동작)
+ANCHOR = 'none'            # 'none' = 원본 anchor-free | 'lower' = 하악 고정(입력 자세 그대로가 목표 좌표계, E007~)
+CANON = 'none'             # 'none' = 부품 입력을 무작위 회전 | 'normal' = 턱마다 자기 평균 법선을 하악 +y·상악 -y로 맞추고
+                           #   y축 둘레만 무작위 회전 (정답 미사용; 정답 교합에서 평균 법선이 상대 턱을 향하는 비율 99.6% 이상)
+JAW_SIGN = (1.0, -1.0)     # 하악 평균 법선 → +y, 상악 → -y
 
 
 # ----------------------------------------------------------------------------- 공통 계산
 
-def token_budget(area_m2, latents_per_m2=LATENTS_PER_M2, kmin=MIN_TOKENS, kmax=MAX_TOKENS, quantum=TOKEN_QUANTUM):
-    """원본 PointCloudDataset._hunyuan_token_budget과 같은 식."""
+def token_budget(area_m2, latents_per_m2=LATENTS_PER_M2, kmin=None, kmax=None, quantum=TOKEN_QUANTUM):
+    """원본 PointCloudDataset._hunyuan_token_budget과 같은 식. 하한·상한은 호출 시점의 MIN_TOKENS·MAX_TOKENS."""
+    kmin = MIN_TOKENS if kmin is None else kmin
+    kmax = max(MAX_TOKENS, kmin) if kmax is None else kmax
     k = np.round(np.asarray(area_m2, np.float64) * latents_per_m2 / quantum) * quantum
     return np.clip(k, kmin, kmax).astype(np.int64)
 
@@ -104,6 +111,13 @@ def _yaw(theta):
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 
+def canon_rotation(normals, j, rng):
+    """CANON='normal': 턱 j의 평균 법선을 ±y로 보내고 y축 둘레 무작위 회전. 'none': 무작위 SO(3)."""
+    if CANON == 'normal':
+        return _yaw(rng.uniform(0, 2 * np.pi)) @ _rotation_to_y(JAW_SIGN[j] * np.asarray(normals).mean(0))
+    return _random_rotation(rng)
+
+
 def _pad(values, fill=0):
     values = np.asarray(values)
     out = np.full((MAX_PARTS, *values.shape[1:]), fill, dtype=values.dtype)
@@ -119,7 +133,7 @@ def _sample_dict(name, index, tok_in, tok_gt, nrm_in, nrm_gt, surf_in, surf_nrm_
     token_radius_m = np.sqrt(2.0 * total_area / (3.0 * np.sqrt(3.0) * max(n_tok, 1)))
     overlap_m = np.sqrt(2.0 * total_area / float(np.sum(surf_counts)) + 1e-4)
     anchor = np.zeros(MAX_PARTS, bool)
-    anchor[LOWER] = True                    # 지표의 기준 부품만 (모델에는 숨김: hide_anchor_flags)
+    anchor[LOWER] = True                    # anchor-free: 지표의 기준 부품만(모델에 숨김) | ANCHOR='lower': 하악 고정
     anchor_mask = np.zeros(n_tok, bool)
     anchor_mask[:counts[LOWER]] = True
     obj = np.full(MAX_PARTS, -1, np.int64)
@@ -153,22 +167,29 @@ def build_train_sample(name, index, surf_mm, nrm, areas_m2, rng, yaw=True, rotat
     pivots = [p[t].mean(0) for p, t in zip(surf_mm, tok)]
     r = max(np.linalg.norm(p - c, axis=1).max() for p, c in zip(surf_mm, pivots))
     s_mm = 2.0 * r
-    # 정답 정규 좌표계: 토큰 전체 중심 → 하악→상악 방향을 +y → s로 나눔 → 바닥 y=0 → (학습) 무작위 yaw
-    allt = np.concatenate([p[t] for p, t in zip(surf_mm, tok)])
-    c = allt.mean(0)
-    R = _rotation_to_y(surf_mm[UPPER].mean(0) - surf_mm[LOWER].mean(0))
-    if yaw:
-        R = _yaw(rng.uniform(0, 2 * np.pi)) @ R
+    anchored = ANCHOR == 'lower'
+    if anchored:
+        # 하악 고정: 하악 입력(토큰 중심 기준, 무작위 회전) 좌표계가 곧 목표 좌표계. 상악만 옮겨야 함
+        c = pivots[LOWER]
+        R = canon_rotation(nrm[LOWER], LOWER, rng)
+    else:
+        # 정답 정규 좌표계: 토큰 전체 중심 → 하악→상악 방향을 +y → s로 나눔 → 바닥 y=0 → (학습) 무작위 yaw
+        allt = np.concatenate([p[t] for p, t in zip(surf_mm, tok)])
+        c = allt.mean(0)
+        R = _rotation_to_y(surf_mm[UPPER].mean(0) - surf_mm[LOWER].mean(0))
+        if yaw:
+            R = _yaw(rng.uniform(0, 2 * np.pi)) @ R
     gt = [(p - c) @ R.T / s_mm for p in surf_mm]
     gtn = [n @ R.T for n in nrm]
-    floor = min(g[t][:, 1].min() for g, t in zip(gt, tok))
-    for g in gt:
-        g[:, 1] -= floor
+    if not anchored:
+        floor = min(g[t][:, 1].min() for g, t in zip(gt, tok))
+        for g in gt:
+            g[:, 1] -= floor
     tok_in, tok_gt, nin, ngt, s_in, sn_in, idx, rots, trans, floor_dist = [], [], [], [], [], [], [], [], [], []
     off = 0
     for j in range(2):
         piv = gt[j][tok[j]].mean(0)
-        Rr = _random_rotation(rng) if rotate_parts else np.eye(3)
+        Rr = canon_rotation(gtn[j], j, rng) if rotate_parts and not (anchored and j == LOWER) else np.eye(3)
         part_in = (gt[j] - piv) @ Rr.T              # 입력: 토큰 중심을 빼고 무작위 회전
         order = rng.permutation(len(tok[j]))
         t_j = tok[j][order]
@@ -182,17 +203,20 @@ def build_train_sample(name, index, surf_mm, nrm, areas_m2, rng, yaw=True, rotat
         off += len(gt[j])
         rots.append(Rr.T)                           # gt = input @ rot.T + trans
         trans.append(piv)
-        floor_dist.append(gt[j][tok[j]][:, 1].min())
+        floor_dist.append(np.inf if anchored else gt[j][tok[j]][:, 1].min())   # 하악 고정: 바닥 없음
     return _sample_dict(name, index, np.concatenate(tok_in), np.concatenate(tok_gt), np.concatenate(nin),
                         np.concatenate(ngt), np.concatenate(s_in), np.concatenate(sn_in), np.concatenate(idx),
                         rots, trans, [len(t) for t in tok], [len(p) for p in surf_mm], areas_m2, s_mm / 1000.0,
                         floor_dist)
 
 
-def build_infer_sample(pair, areas_m2, scale_mm, rng, index=0):
+def build_infer_sample(pair, areas_m2, scale_mm, rng, index=0, rand_rot=False):
     """bitedata 쌍(입력 자세) → 추론 샘플과 되돌림 행렬 A_j (bitedata 입력 단위 → MOCA 정규화 단위, 4x4).
 
     정답은 쓰지 않습니다. pointclouds_gt는 모양만 맞춘 0이며, 원본 anchor-free 샘플링도 모양만 읽습니다.
+    ANCHOR='lower'이면 하악 토큰의 목표 = 하악 입력 그대로(목표 좌표계의 정의)이고, 상악은 0입니다.
+    rand_rot=True이면 턱마다 학습과 같은 방식(canon_rotation)으로 회전한 입력을 씁니다(추론 회전 앙상블, E014).
+    회전은 A_j에 들어가므로 되돌림 결과는 같은 입력 좌표계입니다.
     """
     pts = [pair['ref_points'].astype(np.float64) * scale_mm, pair['src_points'].astype(np.float64) * scale_mm]
     nrm = [pair['ref_normals'].astype(np.float64), pair['src_normals'].astype(np.float64)]
@@ -204,18 +228,23 @@ def build_infer_sample(pair, areas_m2, scale_mm, rng, index=0):
     s_in, tok_in, nin, idx = [], [], [], []
     off = 0
     for j in range(2):
-        part = (pts[j] - pivots[j]) / s_mm
+        C = canon_rotation(nrm[j], j, rng) if (CANON == 'normal' or rand_rot) else np.eye(3)
+        part = (pts[j] - pivots[j]) @ C.T / s_mm
+        nrm[j] = nrm[j] @ C.T
         s_in.append(part)
         tok_in.append(part[tok[j]])
         nin.append(nrm[j][tok[j]])
         idx.append(off + tok[j])
         off += len(part)
         M = np.eye(4)
-        M[:3, :3] *= scale_mm / s_mm
-        M[:3, 3] = -pivots[j] / s_mm
+        M[:3, :3] = C * scale_mm / s_mm
+        M[:3, 3] = -C @ pivots[j] / s_mm
         A.append(M)
     tok_in = np.concatenate(tok_in)
-    sample = _sample_dict(pair.get('set', ''), index, tok_in, np.zeros_like(tok_in), np.concatenate(nin),
+    tok_gt = np.zeros_like(tok_in)
+    if ANCHOR == 'lower':
+        tok_gt[:len(tok[LOWER])] = tok_in[:len(tok[LOWER])]
+    sample = _sample_dict(pair.get('set', ''), index, tok_in, tok_gt, np.concatenate(nin),
                           np.zeros_like(tok_in), np.concatenate(s_in), np.concatenate(nrm), np.concatenate(idx),
                           [np.eye(3)] * 2, [np.zeros(3)] * 2, [len(t) for t in tok], [len(p) for p in pts],
                           areas_m2, s_mm / 1000.0, [np.inf, np.inf])
@@ -364,6 +393,10 @@ def compose_cfg(overrides=()):
     return cfg
 
 
+ANCHOR_OVERRIDES = ['model.anchor_free=false', 'model.unified_training.hide_anchor_flags=false',
+                    'model.unified_training.pose_invariance=none']
+
+
 def build_model(init='moca', moca_ckpt=MOCA_CKPT, rpf_ckpt=RPF_CKPT, zero_local=True, encoder_trainable=False,
                 overrides=(), same_object_weight=None):
     """MOCA(원본 설정) + 대체 인코더.
@@ -374,14 +407,14 @@ def build_model(init='moca', moca_ckpt=MOCA_CKPT, rpf_ckpt=RPF_CKPT, zero_local=
     """
     import torch
     from hydra.utils import instantiate
-    ov = list(overrides)
+    ov = list(overrides) + (ANCHOR_OVERRIDES if ANCHOR == 'lower' else [])
     if same_object_weight is not None:
         ov.append(f'model.structural_heads.same_object_loss_weight={same_object_weight}')
     cfg = compose_cfg(ov)
     model = instantiate(cfg.model)
-    model.feature_extractor = make_ptv3_extractor(rpf_ckpt, trainable=encoder_trainable)
+    model.feature_extractor = make_ptv3_extractor(rpf_ckpt or RPF_CKPT, trainable=encoder_trainable)
     model.frozen_encoder = not encoder_trainable
-    info = {'init': init}
+    info = {'init': init, 'encoder_ckpt': rpf_ckpt or RPF_CKPT, 'anchor': ANCHOR, 'canon': CANON, 'min_tokens': MIN_TOKENS}
     if init != 'scratch':
         path = moca_ckpt if init == 'moca' else init
         sd = torch.load(path, map_location='cpu', weights_only=False)['state_dict']
@@ -401,16 +434,30 @@ def build_model(init='moca', moca_ckpt=MOCA_CKPT, rpf_ckpt=RPF_CKPT, zero_local=
     return model, cfg, info
 
 
+def apply_flags(flags):
+    """학습 flags(bite_config.json)의 실험 옵션을 모듈 설정에 반영합니다. 없는 키는 기본값(E001~E003 동작)."""
+    global ANCHOR, MIN_TOKENS, CANON
+    flags = flags or {}
+    ANCHOR = flags.get('anchor') or 'none'
+    CANON = flags.get('canon') or 'none'
+    if CANON not in ('none', 'normal'):
+        raise ValueError(f'canon은 none | normal: {CANON}')
+    MIN_TOKENS = int(flags.get('min_tokens') or 192)
+    if ANCHOR not in ('none', 'lower'):
+        raise ValueError(f'anchor는 none | lower: {ANCHOR}')
+    return {'anchor': ANCHOR, 'canon': CANON, 'min_tokens': MIN_TOKENS, 'encoder_ckpt': flags.get('encoder_ckpt') or RPF_CKPT}
+
+
 # ----------------------------------------------------------------------------- 예측
 
-def pairs_to_batch(pairs, areas, scale_mm, device='cuda', seed=0):
+def pairs_to_batch(pairs, areas, scale_mm, device='cuda', seed=0, rand_rot=False):
     """bitedata 쌍 목록 → MOCA 배치(장치로 옮김)와 되돌림 행렬 목록. 토큰 FPS 시작점은 세트 이름 + seed로 고정."""
     import torch
     from moca.data.datamodule import varlen_collate_fn
     samples, As = [], []
     for i, p in enumerate(pairs):
         rng = np.random.default_rng([int(seed), zlib.crc32(p.get('set', str(i)).encode('utf-8'))])
-        s, A = build_infer_sample(p, part_areas_m2(areas, p['set'], p['ver']), scale_mm, rng, index=i)
+        s, A = build_infer_sample(p, part_areas_m2(areas, p['set'], p['ver']), scale_mm, rng, index=i, rand_rot=rand_rot)
         samples.append(s)
         As.append(A)
     batch = varlen_collate_fn(samples, structural_targets_config=None)
@@ -421,12 +468,13 @@ def pairs_to_batch(pairs, areas, scale_mm, device='cuda', seed=0):
 GROUP_THRESHOLD = 0.7      # 원본 eval/benchmark.py: 같은 물체 확률의 평균 연결 군집을 자르는 값
 
 
-def predict_pairs(model, pairs, areas, scale_mm, n_samples=1, steps=None, seed=0, return_extra=False):
+def predict_pairs(model, pairs, areas, scale_mm, n_samples=1, steps=None, seed=0, return_extra=False, tta=False):
     """쌍 목록 → [n_samples][B] 예측 변환(4x4, 상악 입력 → 하악 입력, bitedata 입력 단위).
 
     자세는 원본 평가의 R_raw, t_raw처럼 부품별 Procrustes 결과를 정렬 없이 씁니다.
     return_extra=True이면 첫 답의 마지막 샘플링 단계에서 읽은 같은 물체 확률(원본 그룹 판정과 같은 위치)도 돌려줍니다.
     두 조각이면 확률 < 0.7일 때 서로 다른 물체로 분리된 것입니다(그래도 자세는 평가 분모에 남김).
+    tta=True이면 k>=1번째 답은 턱마다 무작위 회전한 입력과 다른 토큰 FPS 시작점(seed+k)으로 만듭니다. k=0은 기본과 같습니다.
     """
     import torch
     from moca.procrustes import fit_transformations
@@ -446,6 +494,8 @@ def predict_pairs(model, pairs, areas, scale_mm, n_samples=1, steps=None, seed=0
             model._flow_model_for_sampling = lambda: tapped_flow
         with torch.autocast('cuda', dtype=torch.float16):
             for k in range(n_samples):
+                if tta and k > 0:
+                    batch, As = pairs_to_batch(pairs, areas, scale_mm, seed=seed + k, rand_rot=True)
                 pred = model._sample_all_parts_rectified_flow(batch)
                 if return_extra and k == 0:
                     with torch.inference_mode():

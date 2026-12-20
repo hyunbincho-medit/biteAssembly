@@ -58,6 +58,10 @@ def main():
     ap.add_argument('--same_object_weight', type=float, default=None, help='None이면 원본 0.01')
     ap.add_argument('--encoder_trainable', action='store_true')
     ap.add_argument('--no_zero_local', action='store_true')
+    ap.add_argument('--encoder_ckpt', default='', help='PTv3 가중치를 읽을 RPF 체크포인트 (기본: 공개 RPF_base_full_anchorfree)')
+    ap.add_argument('--anchor', default='none', help='none(원본 anchor-free) | lower(하악 고정)')
+    ap.add_argument('--min_tokens', type=int, default=192, help='턱당 토큰 하한 (원본 192)')
+    ap.add_argument('--canon', default='none', help='none(부품 무작위 회전) | normal(턱 평균 법선을 ±y로, y축 둘레만 무작위)')
     ap.add_argument('--limit', type=int, default=0, help='train 앞에서 몇 세트만')
     ap.add_argument('--val_limit', type=int, default=0, help='val 앞에서 몇 세트만 (파일럿)')
     ap.add_argument('--val_subset', default='val', help='val | train (과적합 검사: 학습 세트를 고정 자세로 평가)')
@@ -93,8 +97,11 @@ def main():
     if not resume:
         L.seed_everything(a.seed, workers=True, verbose=False)
 
+    opt = mb.apply_flags(vars(a))
+    log.info(f'실험 옵션: {opt}')
     model, cfg, info = mb.build_model('scratch' if resume else a.init, zero_local=not a.no_zero_local,
-                                      encoder_trainable=a.encoder_trainable, same_object_weight=a.same_object_weight)
+                                      rpf_ckpt=a.encoder_ckpt or None, encoder_trainable=a.encoder_trainable,
+                                      same_object_weight=a.same_object_weight)
     model.optimizer = partial(torch.optim.AdamW, lr=a.lr, betas=(0.95, 0.999), weight_decay=a.weight_decay, eps=1e-8)
     if a.sched == 'cosine':
         def lr_lambda(ep):

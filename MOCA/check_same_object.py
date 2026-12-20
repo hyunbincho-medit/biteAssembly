@@ -52,6 +52,13 @@ def main():
             grads[w] = {n: p.grad.detach().float().clone() for n, p in m.named_parameters() if p.grad is not None}
             row[f'so_head_grad_norm_w{w}'] = float(sum(g.norm() ** 2 for n, g in grads[w].items()
                                                         if n.startswith('same_object')) ** 0.5)
+        # 기준: 같은 모델(0.01)·같은 배치를 한 번 더 계산했을 때의 차 (flash-attn 역전파 등 GPU 비결정성 크기)
+        m = models[0.01]
+        m.zero_grad(set_to_none=True)
+        with torch.autocast('cuda', dtype=torch.float16):
+            m.loss(m(b))['loss'].backward()
+        rep_g = {n: p.grad.detach().float() for n, p in m.named_parameters() if p.grad is not None}
+        row['max_abs_grad_diff_repeat_w0.01'] = float(max((rep_g[n] - grads[0.01][n]).abs().max() for n in rep_g))
         common = set(grads[0.01]) & set(grads[0.0])
         row['n_grad_tensors'] = [len(grads[0.01]), len(grads[0.0])]
         row['max_abs_grad_diff'] = float(max((grads[0.01][n] - grads[0.0][n]).abs().max() for n in common))

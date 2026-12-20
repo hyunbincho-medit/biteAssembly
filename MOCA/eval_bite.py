@@ -38,6 +38,12 @@ def main():
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--tag', default='')
     ap.add_argument('--no_zero_local', action='store_true')
+    ap.add_argument('--prior_temp', type=float, default=1.0,
+                    help='추론 시작 잡음 표준편차 배율 (1 = 원본 prior_std 0.5, 정답 미사용)')
+    ap.add_argument('--save_samples', action='store_true',
+                    help='K개 답을 refine/apply_garf.py 형식(names, Ts, D, err)으로 runs/refine_src/에 저장 (cut은 이름 끝에 _cut)')
+    ap.add_argument('--tta', default='none', help='none | rot (k>=1번째 답을 턱별 무작위 회전 입력과 다른 토큰으로, 정답 미사용)')
+    ap.add_argument('--consensus', default='first', help='first(첫 답) | medoid(K개 답 중 다른 답들과 가장 가까운 답, 정답 미사용)')
     a = ap.parse_args()
 
     import pandas as pd
@@ -54,9 +60,13 @@ def main():
             'trans_mm': 10.0, 'scale_mm': SCALE_MM, 'pose_seed': 0})
     ck_dir = os.path.join(a.runs_dir, 'saved_model', a.exp_name)
     ck = {'best': os.path.join(ck_dir, 'best.ckpt'), 'last': os.path.join(ck_dir, 'last.ckpt')}.get(a.ckpt, a.ckpt)
-    enc_trainable = bool(conf and conf['flags'].get('encoder_trainable'))
-    model, _, info = mb.build_model(ck, zero_local=not a.no_zero_local, encoder_trainable=enc_trainable)
+    flags = conf['flags'] if conf else {}
+    opt = mb.apply_flags(flags)
+    enc_trainable = bool(flags.get('encoder_trainable'))
+    model, _, info = mb.build_model(ck, zero_local=not a.no_zero_local, rpf_ckpt=flags.get('encoder_ckpt') or None,
+                                    encoder_trainable=enc_trainable)
     model = model.cuda().eval()
+    model.prior_std = float(model.prior_std) * a.prior_temp
     print(f'체크포인트: {ck} {info}')
     areas = mb.load_areas()
 
@@ -67,17 +77,19 @@ def main():
     out_dir = os.path.join(a.runs_dir, 'eval')
     os.makedirs(out_dir, exist_ok=True)
     steps_list = [int(s) for s in a.steps.split(',')]
-    summary = {'exp_name': a.exp_name, 'ckpt': ck, 'init_info': info, 'subset': a.subset, 'n_surf': mb.N_SURF,
-               'n_samples': a.n_samples, 'seed': a.seed, 'input': inp, 'steps': steps_list,
+    summary = {'exp_name': a.exp_name, 'ckpt': ck, 'init_info': info, 'options': opt, 'consensus': a.consensus, 'prior_temp': a.prior_temp, 'tta': a.tta,
+               'subset': a.subset, 'n_surf': mb.N_SURF, 'n_samples': a.n_samples, 'seed': a.seed, 'input': inp, 'steps': steps_list,
                'gpu': torch.cuda.get_device_name(0)}
     sc = inp['scale_mm']
     for steps in steps_list:
         for variant in a.variants.split(','):
             torch.manual_seed(a.seed)
             extra = {}
+            saved = {'names': [], 'Ts': [], 'D': [], 'err': []}
 
             def predict_batch(pairs):
-                Ts, ex = mb.predict_pairs(model, pairs, areas, sc, a.n_samples, steps=steps, return_extra=True)
+                Ts, ex = mb.predict_pairs(model, pairs, areas, sc, a.n_samples, steps=steps, return_extra=True,
+                                          tta=(a.tta == 'rot'))
                 for p, e in zip(pairs, ex):
                     extra.setdefault(p['set'], {}).update(e)
                 if a.n_samples > 1:
@@ -89,6 +101,25 @@ def main():
                                   for i in range(len(Tk)) for j in range(i + 1, len(Tk))]
                         extra[p['set']].update({'rmse_best_mm': min(errs), 'best_k': int(np.argmin(errs)),
                                                 'spread_mm': float(np.mean(spread))})
+                        if a.save_samples:
+                            K = len(Tk)
+                            D = np.zeros((K, K))
+                            for i in range(K):
+                                for j in range(i + 1, K):
+                                    D[i, j] = D[j, i] = point_rmse_mm(p['src_points'], Tk[i], Tk[j], sc)
+                            saved['names'].append(p['set'])
+                            saved['Ts'].append(np.stack(Tk))
+                            saved['D'].append(D)
+                            saved['err'].append(np.array(errs))
+                if a.consensus == 'medoid' and a.n_samples > 1:
+                    out = []
+                    for b, p in enumerate(pairs):
+                        Tk = [np.asarray(Ts[k][b]) for k in range(a.n_samples)]
+                        D = np.array([[point_rmse_mm(p['src_points'], Ti, Tj, sc) for Tj in Tk] for Ti in Tk])
+                        m = int(np.argmin(D.sum(1)))
+                        extra[p['set']]['medoid_k'] = m
+                        out.append(Tk[m])
+                    return out
                 return Ts[0]
 
             torch.cuda.synchronize()
@@ -119,6 +150,12 @@ def main():
                 s.update({'rmse_best_median': float(best.median()), 'rmse_best<2.0mm': float((best < 2).mean()),
                           'spread_median': float(df['spread_mm'].median())})
             summary[f'{variant}{suffix}'] = s
+            if saved['names']:
+                vt = '' if variant == 'full' else f'_{variant}'      # refine_moca.py --exp_name {exp}{tag}{vt}
+                sd = os.path.join(a.runs_dir, 'refine_src', 'eval', 'infer_study', f'{a.exp_name}{a.tag}{vt}_{a.subset}')
+                os.makedirs(sd, exist_ok=True)
+                np.savez(os.path.join(sd, f's{steps}_samples.npz'), names=np.array(saved['names']),
+                         Ts=np.stack(saved['Ts']), D=np.stack(saved['D']), err=np.stack(saved['err']))
             print(f'[{variant} steps={steps}] ' + ', '.join(
                 f'{k}={v:.3f}' if isinstance(v, float) else f'{k}={v}' for k, v in s.items()), flush=True)
     with open(os.path.join(out_dir, f'{a.exp_name}{a.tag}_{a.subset}_summary.json'), 'w', encoding='utf-8') as fp:
