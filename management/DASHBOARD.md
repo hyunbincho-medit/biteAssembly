@@ -1,12 +1,12 @@
 # biteAssembly 연구 대시보드
 
-업무 최근 갱신 2026-12-21 10:10 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
+업무 최근 갱신 2026-12-21 13:48 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
 
 ## Executive Summary
 
-**업무 18건 · 실험·검토 기록 448건**　IN_PROGRESS 2 · PAUSED 2 · REVIEW 10 · TODO 1 · UNKNOWN 3
+**업무 19건 · 실험·검토 기록 454건**　BLOCKED 1 · IN_PROGRESS 3 · PAUSED 2 · REVIEW 10 · UNKNOWN 3
 
-진행 확인 핵심 2건 · 보조 0건 · 동시 작업 수 제한 없음
+진행 확인 핵심 2건 · 보조 1건 · 동시 작업 수 제한 없음
 
 **12월 21일 09:53 KST 교합 보정**　[T-017](../tasks/T-017/STATUS.md)은 [75번](MACHINES.md) WSL 재가동 후 실측과 방향별 검증을 재개했다. train 8세트에서 보정 함수와 좌표 처리를 검증했고 별도 100세트에서 두 후보가 큰 악화 기준에 미달했다. GARF 저장 입력이 없어 기존 수치 재현은 보류했다. [Test 사용 기록](../tasks/T-017/RESULTS.md)은 0회다.
 
@@ -41,7 +41,8 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-013](../tasks/T-013/TASK.md) | Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 160 | [REVIEW](../tasks/T-013/STATUS.md) | — | [test full 후처리 1.077 mm · 5 mm 초과 22건](../tasks/T-013/RESULTS.md) | 목표 틈 0.2 mm를 다른 자세 seed로 검증 | 2026-12-21 07:00 |
 | [T-016](../tasks/T-016/TASK.md) | VoxelMIP Stage 2 구조 개선과 양악 Attention 효과 | P1 | 45 | [REVIEW](../tasks/T-016/STATUS.md) | — | [352건 종료 · 본 학습 기준 통과 후보 없음](../tasks/T-016/RESULTS.md) | 사전 판정과 추가 탐색 결과 검토 | 2026-12-21 08:17 |
 | [T-017](../tasks/T-017/TASK.md) | Clinical Occlusion Refinement · 정밀 교합 후처리 | P1 | 75 | [IN_PROGRESS](../tasks/T-017/STATUS.md) | T-017-E003 | [train 2029/3419 · E006 거리 비교 100건 완료](../tasks/T-017/RESULTS.md) | E008 국소 관통 완화 보정 검증 | 2026-12-21 10:10 |
-| [T-018](../tasks/T-018/TASK.md) | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | P1 | Host | [TODO](../tasks/T-018/STATUS.md) | — | [등록 · E006 가중치 로컬 경로 미확인](../tasks/T-018/RESULTS.md) | E001 가중치·SDK 확인 및 원본 대조 준비 | 2026-12-21 10:03 |
+| [T-018](../tasks/T-018/TASK.md) | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | P1 | Host | [IN_PROGRESS](../tasks/T-018/STATUS.md) | — | [Windows C++ 샘플 대조 완료 · E006 담당 보고](../tasks/T-018/RESULTS.md) | val 전체 대조 결과 확인 | 2026-12-21 12:10 |
+| [T-019](../tasks/T-019/TASK.md) | GARF TorchScript macOS 이식 및 MPS·CPU 검증 | P1 | Mac 미배정 | [BLOCKED](../tasks/T-019/STATUS.md) | — | [T-018 기준 모델 해시 확인](../tasks/T-019/RESULTS.md) | Mac 장비·경로 지정 후 E001 환경 확인 | 2026-12-21 13:48 |
 | [T-002](../tasks/T-002/TASK.md) | BiTr 기준 모델 | P2 | 47 | [REVIEW](../tasks/T-002/STATUS.md) | — | [full 중앙값 6.6482 mm 확인](../tasks/T-002/RESULTS.md) | compare3의 점 추출·입력 조건 대조 | 2026-12-18 09:46 |
 | [T-003](../tasks/T-003/TASK.md) | RPF 접촉 사전학습과 정렬 | P2 | 46 | [REVIEW](../tasks/T-003/STATUS.md) | — | [기본 4.2342 / 접촉 3.5267 mm](../tasks/T-003/RESULTS.md) | 학습량 차이와 중단 이력 검토 | 2026-12-18 09:46 |
 | [T-006](../tasks/T-006/TASK.md) | VoxelMIP 해상도 대조 | P2 | 160·47 | [PAUSED](../tasks/T-006/STATUS.md) | — | [격자 단위 검사 통과 · 대조 학습 미실행](../tasks/T-006/RESULTS.md) | 기준 가중치·장비·실행 승인 확인 | 2026-12-18 10:03 |

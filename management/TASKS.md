@@ -23,7 +23,8 @@
 | T-015 | GARF 학습 전략 개선 | 핵심 | P2 | 46 | IN_PROGRESS | T-015-E008 | seed 2 학습 중 · epoch 84 검증 중앙값 1.62 mm | 마지막 학습 후 대조군과 검증 결과 비교 | T-004, T-007 | 2026-12-21 08:17 |
 | T-016 | VoxelMIP Stage 2 구조 개선과 양악 Attention 효과 | 핵심 | P1 | 45 | REVIEW | — | 352건 종료 · 본 학습 기준 통과 후보 없음 | 사전 판정과 추가 탐색 결과 검토 | T-012 E008 | 2026-12-21 08:17 |
 | T-017 | Clinical Occlusion Refinement · 정밀 교합 후처리 | 핵심 | P1 | 75 | IN_PROGRESS | T-017-E003 | train 2029/3419 · E006 거리 비교 100건 완료 | E008 국소 관통 완화 보정 검증 | T-007·008·013·014·015·016 참조 | 2026-12-21 10:10 |
-| T-018 | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | 보조 | P1 | Host | TODO | — | 등록 · E006 가중치 로컬 경로 미확인 | E001 가중치·SDK 확인 및 원본 대조 준비 | T-010·015 참조 | 2026-12-21 10:03 |
+| T-018 | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | 보조 | P1 | Host | IN_PROGRESS | — | Windows C++ 샘플 대조 완료 · E006 담당 보고 | val 전체 대조 결과 확인 | T-010·015 참조 | 2026-12-21 12:10 |
+| T-019 | GARF TorchScript macOS 이식 및 MPS·CPU 검증 | 보조 | P1 | Mac 미배정 | BLOCKED | — | T-018 기준 모델 해시 확인 | Mac 장비·경로 지정 후 E001 환경 확인 | T-010·018 | 2026-12-21 13:48 |
 
 선행 업무는 등록부의 ID를 따른다. 개별 지시서와 보고서는 [대시보드](DASHBOARD.md)의 ID에서 연다. 완료 보고는 검토 전 REVIEW로 이관한다. 부분 결과가 있고 후속 진행을 확인할 수 없을 때에는 UNKNOWN으로 둔다. 사용자 검토 순서는 [결정 기록](DECISIONS.md)을 따른다.
 

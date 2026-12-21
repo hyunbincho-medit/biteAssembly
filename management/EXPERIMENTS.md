@@ -454,6 +454,12 @@
 | [T-017-E006](../tasks/T-017/RESULTS.md#t-017-e006) | 원본 삼각형 거리와 희소 점 거리·악화군 판정 비교 | Preliminary |
 | [T-017-E007](../tasks/T-017/RESULTS.md#t-017-e007) | 접촉 공간 분포와 국소 부호 분석 | Preliminary |
 | [T-017-E008](../tasks/T-017/RESULTS.md#t-017-e008) | 삼각형 기반 국소 관통 완화 보정 사전 등록 | Unverified |
+| [T-018-E001](../tasks/T-018/RESULTS.md#t-018-e001) | 환경 및 가중치 확인 | Preliminary |
+| [T-018-E002](../tasks/T-018/RESULTS.md#t-018-e002) | 기본 연산 구현 | Preliminary |
+| [T-018-E003](../tasks/T-018/RESULTS.md#t-018-e003) | TorchScript 변환 | Preliminary |
+| [T-018-E004](../tasks/T-018/RESULTS.md#t-018-e004) | val 16세트 수치 대조 | Preliminary |
+| [T-018-E005](../tasks/T-018/RESULTS.md#t-018-e005) | Windows C++ 예제 대조 | Preliminary |
+| [T-018-E006](../tasks/T-018/RESULTS.md#t-018-e006) | TorchScript val 428세트 full/cut 대조 | Preliminary |
 
 ## Leaderboard
 
