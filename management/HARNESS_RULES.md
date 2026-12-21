@@ -40,6 +40,6 @@ PC / GPU / 환경 / 시작·종료 KST / checkpoint 경로·해시
 
 ## Host 갱신
 
-총괄은 승인 범위 안에서 `python3 -B management/monitor.py`로 46·47·160번과 45번 VoxelMIP 컨테이너를 한 번씩 조회할 수 있다. 단일 장비는 `--host 45`처럼 지정한다. 45번 전용 키의 파일 경로는 실행 환경의 `VOXELMIP_SSH_IDENTITY`로 전달한다. 미설정 시 기본 SSH 인증을 사용한다. 45번에서는 컨테이너에 보이는 GPU 지표와 VoxelMIP 작업만 확인한다. 호스트 PID 목록이나 Docker 설정은 조회하지 않는다. 승인 대상이 바뀌면 실행 전에 대상 목록부터 맞춘다. 출력에서 GPU PID와 모듈, 최근 curve 및 decision 갱신 시각을 대조한다. 조회 실패 시 UNKNOWN으로 처리하고 마지막 관측 시각을 보존한다. 진행 중인 실험이 여러 개면 등록부의 현재 실험 열에 전체 ID를 쉼표와 공백으로 구분한다.
+총괄은 승인 범위 안에서 `python3 -B management/monitor.py`로 46·47·160번, 75번 T-017 장비와 45번 VoxelMIP 컨테이너를 한 번씩 조회할 수 있다. 75번은 [D-025](DECISIONS.md)의 지정 포트와 경로에서 T-017 입력 유무·실행 상태·GPU만 조회한다. 단일 장비는 `--host 75`처럼 지정한다. 45번 전용 키의 파일 경로는 실행 환경의 `VOXELMIP_SSH_IDENTITY`로 전달한다. 미설정 시 기본 SSH 인증을 사용한다. 45번에서는 컨테이너에 보이는 GPU 지표와 VoxelMIP 작업만 확인한다. 호스트 PID 목록이나 Docker 설정은 조회하지 않는다. 승인 대상이 바뀌면 실행 전에 대상 목록부터 맞춘다. 출력에서 GPU PID와 모듈, 최근 curve 및 decision 갱신 시각을 대조한다. 조회 실패 시 UNKNOWN으로 처리하고 마지막 관측 시각을 보존한다. 진행 중인 실험이 여러 개면 등록부의 현재 실험 열에 전체 ID를 쉼표와 공백으로 구분한다.
 
 저장소 루트에서 `python3 management/audit_local.py`로 로컬 집계와 파일 시각을 확인한다. Git 제외 파일이 없으면 UNKNOWN을 그대로 둔다. 보고서가 바뀌면 총괄이 확인한 항목만 반영한다. TASKS.md와 각 STATUS.md의 상태를 맞추고, MACHINES.md·EXPERIMENTS.md·DECISIONS.md의 대시보드용 표를 갱신한 뒤 `python3 management/dashboard.py`와 `python3 management/dashboard.py --check`를 실행한다. 표의 열 순서와 구분자를 유지한다. 대시보드는 직접 편집하지 않는다.

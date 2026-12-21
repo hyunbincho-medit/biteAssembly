@@ -446,6 +446,14 @@
 | [T-016-E350](../tasks/T-016/RESULTS.md#t-016-e350) | A0 CNN · seed 681217 · 평균 21.600 mm | Unverified |
 | [T-016-E351](../tasks/T-016/RESULTS.md#t-016-e351) | A2 Base · seed 681217 · 평균 21.466 mm | Unverified |
 | [T-016-E352](../tasks/T-016/RESULTS.md#t-016-e352) | A4 양악 간 차단 · seed 681217 · 평균 20.519 mm | Unverified |
+| [T-017-E001](../tasks/T-017/RESULTS.md#t-017-e001) | train 8세트 보정 함수 GT 격리·좌표 검산 한정 · GARF 저장 예측 대기 | Verified (함수 검산) |
+| [T-017-E002](../tasks/T-017/RESULTS.md#t-017-e002) | 교합 제약·임상 평가 문헌 및 어댑터 검토 | Preliminary |
+| [T-017-E003](../tasks/T-017/RESULTS.md#t-017-e003) | train 원본 삼각형의 접촉·국소 관통 의심 실측 | Preliminary |
+| [T-017-E004](../tasks/T-017/RESULTS.md#t-017-e004) | 고정 교란과 초기 자세 유지 규칙 · 큰 악화 분석 | Preliminary |
+| [T-017-E005](../tasks/T-017/RESULTS.md#t-017-e005) | 실예측 입력 점검 · 75번 모델별 저장 입력 부재로 평가 보류 | Unverified |
+| [T-017-E006](../tasks/T-017/RESULTS.md#t-017-e006) | 원본 삼각형 거리와 희소 점 거리·악화군 판정 비교 | Preliminary |
+| [T-017-E007](../tasks/T-017/RESULTS.md#t-017-e007) | 접촉 공간 분포와 국소 부호 분석 | Preliminary |
+| [T-017-E008](../tasks/T-017/RESULTS.md#t-017-e008) | 삼각형 기반 국소 관통 완화 보정 사전 등록 | Unverified |
 
 ## Leaderboard
 

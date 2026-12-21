@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-HOSTS = (46, 47, 160, 45)
+HOSTS = (46, 47, 160, 45, 75)
 # No shell interpolation or remote files. Output excludes raw logs and command lines.
 PROBE = r'''
 import datetime as dt
@@ -14,10 +14,15 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 
 zone = dt.timezone(dt.timedelta(hours=9))
 root = Path.cwd()
+clinical = sys.argv[1:] == ["clinical"]
+if clinical and root != Path("/mnt/c/repo/biteAssembly"):
+    raise RuntimeError("unexpected T-017 root")
+gpu_tool = shutil.which("nvidia-smi") or ("/usr/lib/wsl/lib/nvidia-smi" if clinical else "nvidia-smi")
 container = sys.argv[1:] == ["container"]
 if container and root != Path("/workspace/biteAssembly"):
     raise RuntimeError("unexpected container root")
@@ -37,7 +42,7 @@ for key, query in [("gpu", "--query-gpu=index,name,utilization.gpu,memory.used,m
     if container and key == "compute_pid_mib":
         continue  # GPU process IDs can belong to the host namespace.
     try:
-        out[key] = run("nvidia-smi", query, "--format=csv,noheader,nounits").splitlines()
+        out[key] = run(gpu_tool, query, "--format=csv,noheader,nounits").splitlines()
     except (OSError, subprocess.SubprocessError):
         out[key] = "UNKNOWN"
 out["processes"] = {}
@@ -47,6 +52,8 @@ for line in run("ps","-u",str(os.getuid()),"-o","pid=,ppid=,etime=,args=").split
         continue
     pid, parent, elapsed, cmd = fields
     tags = re.findall(r"VoxelMIP\.followup\.study|c[45]_261217_v1|(?:GARF|BiTr|RPF)/(?:train_bite|train_contact|infer_study|eval_bite)\.py|refine/apply_garf\.py|VoxelMIP/diagnostics/(?:resolution|starts|matched)\.py",cmd)
+    if clinical:
+        tags = re.findall(r"refine[./]clinical\b|refine/runs/T-017\b|refine/gt_check\.py", cmd)
     if container:
         tags = re.findall(r"VoxelMIP(?:[./](?:flow|diagnostics|followup))?|\btrain\w*\.py\b", cmd)
     if tags:
@@ -54,11 +61,17 @@ for line in run("ps","-u",str(os.getuid()),"-o","pid=,ppid=,etime=,args=").split
 patterns = ["GARF/runs/*jobs.log", "RPF/runs/stage_jobs.log",
                 "GARF/runs/eval/infer_study/bite_garf_pub_ft_*/summary.csv",
                 "refine/runs/apply/bite_garf_pub_ft_*/summary.csv"]
+if clinical:
+    patterns = ["refine/runs/T-017/*/summary.csv", "refine/runs/T-017/*/status.json",
+                "refine/runs/T-017/*/summary.json"]
+    out["inputs"] = {"scans": (root / "data/Scan for Labs Scan data/MED-95-202611-20005828").is_dir(),
+                     "points": (root / "data/points/v1").is_dir(),
+                     "manifest": safe(root / "data/eda_out/clean_all/training_sets.csv")}
 for pattern in ([] if container else patterns):
     for f in root.glob(pattern):
         if safe(f) and re.fullmatch(r"[A-Za-z0-9_./-]+",str(f.relative_to(root))):
             out["reports"][str(f.relative_to(root))] = stamp(f)
-names = ("c4_261217_v1", "c5_261217_v1")
+names = () if clinical else ("c4_261217_v1", "c5_261217_v1")
 if container:
     runs = root / "VoxelMIP/runs"
     names = [f.name for f in runs.iterdir() if not f.is_symlink() and f.is_dir()
@@ -105,6 +118,9 @@ def snapshot(number):
             args += ["-i", identity, "-o", "IdentitiesOnly=yes"]
         args += ["-p", "8790", "agent@10.100.1.45",
                  "cd /workspace/biteAssembly && python3 -IB - container"]
+    elif number == 75:
+        args += ["-p", "2222", "hbcho@10.100.16.75",
+                 "cd /mnt/c/repo/biteAssembly && python3 -IB - clinical"]
     else:
         args += [f"hbcho@10.100.16.{number}", "cd /data1/hbcho/biteAssembly && python3 -IB -"]
     result = subprocess.run(args, input=PROBE, capture_output=True, text=True, check=True, timeout=35)

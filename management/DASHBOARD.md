@@ -1,14 +1,14 @@
 # biteAssembly 연구 대시보드
 
-업무 최근 갱신 2026-12-21 08:17 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
+업무 최근 갱신 2026-12-21 10:10 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
 
 ## Executive Summary
 
-**업무 17건 · 실험·검토 기록 440건**　IN_PROGRESS 1 · PAUSED 2 · REVIEW 10 · TODO 1 · UNKNOWN 3
+**업무 18건 · 실험·검토 기록 448건**　IN_PROGRESS 2 · PAUSED 2 · REVIEW 10 · TODO 1 · UNKNOWN 3
 
-진행 확인 핵심 1건 · 보조 0건 · 동시 작업 수 제한 없음
+진행 확인 핵심 2건 · 보조 0건 · 동시 작업 수 제한 없음
 
-**12월 21일 08:02 KST 등록**　[T-017 정밀 교합 후처리](../tasks/T-017/TASK.md)를 46번 핵심 P1 업무로 배정했다. 상태는 TODO이며 E001~E025는 계획이다. [Test 자율 평가 및 사용 기록](../tasks/T-017/BENCHMARK.md#test-운영) 기준을 적용한다.
+**12월 21일 09:53 KST 교합 보정**　[T-017](../tasks/T-017/STATUS.md)은 [75번](MACHINES.md) WSL 재가동 후 실측과 방향별 검증을 재개했다. train 8세트에서 보정 함수와 좌표 처리를 검증했고 별도 100세트에서 두 후보가 큰 악화 기준에 미달했다. GARF 저장 입력이 없어 기존 수치 재현은 보류했다. [Test 사용 기록](../tasks/T-017/RESULTS.md)은 0회다.
 
 **12월 21일 08:17 KST**　45번 VoxelMIP는 07:13에 마지막 실험까지 마쳤다. 46번 GARF는 마지막 seed 학습 중이다. 47번 MOCA와 160번 Eda는 주말 대기열이 끝나 검토로 이관했다. [장비별 관측 근거](MACHINES.md#12월-21일-월요일-관측)
 
@@ -40,7 +40,8 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-012](../tasks/T-012/TASK.md) | VoxelMIP 고해상도 및 Adaptive Voxel Spacing 연구 | P1 | 45 | [REVIEW](../tasks/T-012/STATUS.md) | — | [C4 96³·160³ 완료 · 평균 21.70 / 21.21 mm](../tasks/T-012/RESULTS.md) | 중앙값 악화와 회전 실패 감소 검토 | 2026-12-18 13:42 |
 | [T-013](../tasks/T-013/TASK.md) | Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 160 | [REVIEW](../tasks/T-013/STATUS.md) | — | [test full 후처리 1.077 mm · 5 mm 초과 22건](../tasks/T-013/RESULTS.md) | 목표 틈 0.2 mm를 다른 자세 seed로 검증 | 2026-12-21 07:00 |
 | [T-016](../tasks/T-016/TASK.md) | VoxelMIP Stage 2 구조 개선과 양악 Attention 효과 | P1 | 45 | [REVIEW](../tasks/T-016/STATUS.md) | — | [352건 종료 · 본 학습 기준 통과 후보 없음](../tasks/T-016/RESULTS.md) | 사전 판정과 추가 탐색 결과 검토 | 2026-12-21 08:17 |
-| [T-017](../tasks/T-017/TASK.md) | Clinical Occlusion Refinement · 정밀 교합 후처리 | P1 | 46 | [TODO](../tasks/T-017/STATUS.md) | — | [자율 연구 승인 · 실험 시작 전](../tasks/T-017/RESULTS.md) | T-015 자원 확인 및 T-007 재현·GT 누수 점검 | 2026-12-21 08:02 |
+| [T-017](../tasks/T-017/TASK.md) | Clinical Occlusion Refinement · 정밀 교합 후처리 | P1 | 75 | [IN_PROGRESS](../tasks/T-017/STATUS.md) | T-017-E003 | [train 2029/3419 · E006 거리 비교 100건 완료](../tasks/T-017/RESULTS.md) | E008 국소 관통 완화 보정 검증 | 2026-12-21 10:10 |
+| [T-018](../tasks/T-018/TASK.md) | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | P1 | Host | [TODO](../tasks/T-018/STATUS.md) | — | [등록 · E006 가중치 로컬 경로 미확인](../tasks/T-018/RESULTS.md) | E001 가중치·SDK 확인 및 원본 대조 준비 | 2026-12-21 10:03 |
 | [T-002](../tasks/T-002/TASK.md) | BiTr 기준 모델 | P2 | 47 | [REVIEW](../tasks/T-002/STATUS.md) | — | [full 중앙값 6.6482 mm 확인](../tasks/T-002/RESULTS.md) | compare3의 점 추출·입력 조건 대조 | 2026-12-18 09:46 |
 | [T-003](../tasks/T-003/TASK.md) | RPF 접촉 사전학습과 정렬 | P2 | 46 | [REVIEW](../tasks/T-003/STATUS.md) | — | [기본 4.2342 / 접촉 3.5267 mm](../tasks/T-003/RESULTS.md) | 학습량 차이와 중단 이력 검토 | 2026-12-18 09:46 |
 | [T-006](../tasks/T-006/TASK.md) | VoxelMIP 해상도 대조 | P2 | 160·47 | [PAUSED](../tasks/T-006/STATUS.md) | — | [격자 단위 검사 통과 · 대조 학습 미실행](../tasks/T-006/RESULTS.md) | 기준 가중치·장비·실행 승인 확인 | 2026-12-18 10:03 |
@@ -55,9 +56,10 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 
 | 장비 | GPU 또는 문서 기본값 | 연결 | GPU 사용률 · 메모리 | 실제 학습 · 가용성 | 이력·계획 |
 |---|---|---|---|---|---|
-| Host | RTX 3060 Ti | 로컬 | 10% · 3,737/8,192 MiB | 조회된 연산 PID 없음 · 배정 여유 UNKNOWN | T-001·008·009 |
-| 46 | RTX 4090 | SSH 성공 | 75% · 16,975/24,564 MiB | E004 설정 seed 2 · 마지막 학습 | T-015-E008 · T-017 배정(실행 전) |
+| Host | RTX 3060 Ti | 로컬 | 10% · 3,737/8,192 MiB | 조회된 연산 PID 없음 · 배정 여유 UNKNOWN | T-001·008·009·018 |
+| 46 | RTX 4090 | SSH 성공 | 75% · 16,975/24,564 MiB | E004 설정 seed 2 · 마지막 학습 | T-015-E008 |
 | 47 | RTX 3090 | SSH 성공 | 0% · 38/24,576 MiB | 연산 PID 없음 · 04:17 종료 | T-014 검토 |
+| 75 | RTX 3050 | SSH 성공 | 0% · 2,464/8,192 MiB | CPU 4개씩 실측 및 거리 검증 | T-017-E003 · T-017-E006 |
 | 160 | TITAN RTX | SSH 성공 | 0% · 16/24,576 MiB | 연산 PID 없음 · 05:13 종료 | T-013 검토 |
 | 45 · GPU 0 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | A4 종료 · 07:13 | T-016 검토 |
 | 45 · GPU 1 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | A2 종료 · 07:11 | T-016 검토 |
