@@ -1,10 +1,10 @@
 # biteAssembly 연구 대시보드
 
-업무 최근 갱신 2026-12-21 13:54 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
+업무 최근 갱신 2026-12-21 14:37 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
 
 ## Executive Summary
 
-**업무 20건 · 실험·검토 기록 462건**　BLOCKED 1 · IN_PROGRESS 2 · PAUSED 2 · REVIEW 11 · TODO 1 · UNKNOWN 3
+**업무 21건 · 실험·검토 기록 463건**　BLOCKED 1 · IN_PROGRESS 2 · PAUSED 2 · REVIEW 11 · TODO 2 · UNKNOWN 3
 
 진행 확인 핵심 2건 · 보조 0건 · 동시 작업 수 제한 없음
 
@@ -44,6 +44,7 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-018](../tasks/T-018/TASK.md) | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | P1 | Host | [REVIEW](../tasks/T-018/STATUS.md) | — | [E007 완료 보고 · val full 1.346 / cut 1.233 mm](../tasks/T-018/RESULTS.md) | 최종 산출물 및 C++ 단일 샘플 검증 범위 검토 | 2026-12-21 13:54 |
 | [T-019](../tasks/T-019/TASK.md) | GARF TorchScript macOS 이식 및 MPS·CPU 검증 | P1 | Mac 미배정 | [BLOCKED](../tasks/T-019/STATUS.md) | — | [T-018 기준 모델 해시 확인](../tasks/T-019/RESULTS.md) | Mac 장비·경로 지정 후 E001 환경 확인 | 2026-12-21 13:48 |
 | [T-020](../tasks/T-020/TASK.md) | 교합 GT 품질 검증 및 정제 학습 분할 | P1 | Host | [TODO](../tasks/T-020/STATUS.md) | — | [train 3315건 검증 · val/test 428건씩 유지](../tasks/T-020/RESULTS.md) | 원본 면 거리 및 T-017 품질군 교차 분석 | 2026-12-21 12:32 |
+| [T-021](../tasks/T-021/TASK.md) | Desktop v1.2.0 · GARF TorchScript와 교합 후처리 통합 | P1 | Host | [TODO](../tasks/T-021/STATUS.md) | — | [T-018 모델 해시 확인 · 등록](../tasks/T-021/RESULTS.md) | E001 v1.1.1 기준선 기록 | 2026-12-21 14:37 |
 | [T-002](../tasks/T-002/TASK.md) | BiTr 기준 모델 | P2 | 47 | [REVIEW](../tasks/T-002/STATUS.md) | — | [full 중앙값 6.6482 mm 확인](../tasks/T-002/RESULTS.md) | compare3의 점 추출·입력 조건 대조 | 2026-12-18 09:46 |
 | [T-003](../tasks/T-003/TASK.md) | RPF 접촉 사전학습과 정렬 | P2 | 46 | [REVIEW](../tasks/T-003/STATUS.md) | — | [기본 4.2342 / 접촉 3.5267 mm](../tasks/T-003/RESULTS.md) | 학습량 차이와 중단 이력 검토 | 2026-12-18 09:46 |
 | [T-006](../tasks/T-006/TASK.md) | VoxelMIP 해상도 대조 | P2 | 160·47 | [PAUSED](../tasks/T-006/STATUS.md) | — | [격자 단위 검사 통과 · 대조 학습 미실행](../tasks/T-006/RESULTS.md) | 기준 가중치·장비·실행 승인 확인 | 2026-12-18 10:03 |
@@ -58,7 +59,7 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 
 | 장비 | GPU 또는 문서 기본값 | 연결 | GPU 사용률 · 메모리 | 실제 학습 · 가용성 | 이력·계획 |
 |---|---|---|---|---|---|
-| Host | RTX 3060 Ti | 로컬 | 10% · 3,737/8,192 MiB | 조회된 연산 PID 없음 · 배정 여유 UNKNOWN | T-001·008·009·018·020 |
+| Host | RTX 3060 Ti | 로컬 | 10% · 3,737/8,192 MiB | 조회된 연산 PID 없음 · 배정 여유 UNKNOWN | T-001·008·009·018·020·021 |
 | 46 | RTX 4090 | SSH 성공 | 75% · 16,975/24,564 MiB | E004 설정 seed 2 · 마지막 학습 | T-015-E008 |
 | 47 | RTX 3090 | SSH 성공 | 0% · 38/24,576 MiB | 연산 PID 없음 · 04:17 종료 | T-014 검토 |
 | 75 | RTX 3050 | SSH 성공 | 13:44 5% · 2,265/8,192 MiB | 착수 전 가용 RAM 22 GiB · CPU 4개 train 후처리 | T-017-E012 |

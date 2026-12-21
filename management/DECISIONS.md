@@ -32,6 +32,7 @@
 | D-026 | 사용자 등록 승인 · 2026-12-21 10:03 KST | [T-018](../tasks/T-018/TASK.md)은 Host에서만 T-015-E006 비 EMA 모델을 단일 TorchScript로 이식한다. 로컬 개발·변환·val 검증·최적화 및 Windows C++ LibTorch 2.8.0 실행을 포함한다. SSH·원격 작업·신규 학습은 제외한다. test 사용과 커밋은 별도 승인한다. |
 | D-027 | 사용자 승인 · 2026-12-21 12:14 KST | [T-020](../tasks/T-020/TASK.md)으로 정제 학습과 품질별 보조 평가를 도입한다. T-019는 macOS 초안으로 미등록 상태를 유지한다. 기존 실행 및 split_v1을 보존하고 신규 학습은 train gap_min > 0.5 mm 제외를 우선한다. 전체 val/test 유지, T-017 결과 고정 후 품질군별 분석. 신규 학습이나 원격 변경 승인은 포함하지 않는다. |
 | D-028 | 사용자 등록 승인 · 2026-12-21 13:48 KST | D-027에서 미등록으로 남긴 [T-019](../tasks/T-019/TASK.md)를 macOS GARF TorchScript 이식으로 등록한다. T-020 번호 유지. Apple Silicon Mac 배정 후 MPS와 CPU를 독립 검증한다. 원격 접속·자료 전송 승인은 포함하지 않는다. |
+| D-029 | 사용자 등록 승인 · 2026-12-21 14:37 KST | [T-021](../tasks/T-021/TASK.md)은 Host에서 GARF TorchScript, w07_a15_lp 기본 보정, 상악 단독 변환 기본값과 MEDIT 테마를 통합한다. 로컬 val·Windows Portable v1.2.0 빌드까지 허용한다. 기존 배포본 보존, 외부 배포와 커밋 별도 승인. |
 
 ## Review
 
