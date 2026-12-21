@@ -458,6 +458,7 @@
 | [T-017-E010](../tasks/T-017/RESULTS.md#t-017-e010) | 최종 이동 보호 · 큰 교란 복구 손실 | Preliminary |
 | [T-017-E011](../tasks/T-017/RESULTS.md#t-017-e011) | adaptive400 완료 · 채택 보류 | Preliminary |
 | [T-017-E012](../tasks/T-017/RESULTS.md#t-017-e012) | 초기 자세 원복 조건 · 400건 탐색 완료 후 별도 1,200건 검증 중 | Preliminary |
+| [T-017-E013](../tasks/T-017/RESULTS.md#t-017-e013) | 초기 접촉 지지 강화 · 파일럿 재집계 후 채택 보류 | Preliminary |
 | [T-018-E001](../tasks/T-018/RESULTS.md#t-018-e001) | 환경 및 가중치 확인 | Preliminary |
 | [T-018-E002](../tasks/T-018/RESULTS.md#t-018-e002) | 기본 연산 구현 | Preliminary |
 | [T-018-E003](../tasks/T-018/RESULTS.md#t-018-e003) | TorchScript 변환 | Preliminary |
