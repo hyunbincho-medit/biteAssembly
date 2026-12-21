@@ -46,3 +46,22 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 - `gap`은 E004/guard3 완료 후 원본·평면·대조군 해시와 이전 변환의 RMSE를 확인하고 0.2 mm 목표 간격 대조군을 E004/gap02에 기록한다. guard3/manifest.json은 당시 파일 목록을 담고 있어 후속 파일을 추가한 상태에서 이 단계를 다시 실행하면 안 된다.
 - E003/expand2는 `batch remaining`이 성공한 뒤 `statistics_mesh remaining`을 호출한다. 2911쌍의 해시를 먼저 검사하므로 첫 진행 로그 전에 시간이 걸린다. PID와 프로세스 상태를 우선 확인한다.
 - `distance`는 E006/distance1에서 guard3의 고정 변환을 사용한다. 원본 삼각형 마스크가 유효한 지점에서 희소점까지의 거리 오차·접촉 불일치·관통 의심 차이를 구한다. 두 방법이 모두 2 mm 이내일 때만 부호 거리의 절대차를 집계한다. 메쉬 거리와 평면 거리의 정의 차이가 포함된 contact_flip과 같은 평면 기준을 쓴 plane_flip을 구별한다.
+
+## 국소 부호와 접촉 지지 검사
+
+- `study_support`는 E007/support1에서 시작 자세의 음수 부호 거리와 접촉점 분포를 분석한다. `support.inspect_pose`는 독립 좌표의 표면과 현재 자세만 받는다.
+- `study_release release1`은 train, `study_release release_val1`은 고정한 별도 val 100세트에서 기존 보정과 새 방법을 비교한다. 두 실행은 같은 E008/release.lock을 사용한다. 재개 시 중복 실행을 피하고 E008/release_val1/wait.sh가 이미 대기 중인지 확인한다. 0.25 mm 상한은 추가 완화 단계의 상악 표본 이동에만 적용한다.
+- `check_release release1` 또는 `check_release release_val1`로 각 단계의 종료 코드·해시·행 수·평균·중앙값·경계·악화·유지 규칙을 독립 재집계한다. new5와 rescued5는 비교한 대조군마다 다르다. 기록 교합의 점 위치와 대향 법선으로 정의한 접촉은 임상 접촉력이나 개별 치아 관계를 직접 검증하지 않는다.
+
+## E009 접촉 유지 및 진행 확인
+
+- 75번 `study_retain`은 E008 train 100건의 저장 자세에서 판정만 재계산한다. `study_fresh`는 E009/fresh1에서 val 순열 100~199번의 E008 결과를 reference에 보존하고 E009 실시간 출력과 재구성한 변환의 일치를 확인한다. 이 단계의 파일 번호는 0100~0199다. 재개 시 manifest, PID와 종료 코드 및 worker.lock을 확인한다.
+- Host에서 `python3 -B -m refine.clinical.heartbeat --dry-run`은 SSH로 상태를 읽고 화면에만 표시한다. `python3 -B -m unittest refine.clinical.test_heartbeat`는 외부 연결 없이 중복 방지와 중지 조건을 검사한다. 자동 실행은 T-017 전용 Host 사용자 서비스에 등록했다.
+
+## E010 후처리 대기열
+
+75번의 queue_motion.sh는 E010/queue1 아래 단일 잠금으로 motion1과 motion400을 순서대로 실행한다. 기존 단계 폴더를 덮어쓰지 않는다. 재개 시 supervisor.pid, stages.log, 각 단계의 pid·exit·done.json·manifest 및 STOP부터 확인한다. 각 단계는 study_motion.py에서 입력·코드 해시를 대조하고 세트별 저장 결과를 재사용한다. Host의 heartbeat --audit는 새 연구 호출 없이 상태를 기록한다. 10분 점검과 매시 연구 종료 후 점검 결과는 Host latest.json, heartbeat.jsonl에 남는다.
+
+## E012 및 유휴 시 복구
+
+E012/support1에서 study_supported는 pilot 400건의 기준을 통과해야 별도 train 세 구간을 순차 진행한다. progress.json의 completed는 탐색을 포함한 합계이며 마지막 summary는 별도 1200건만 포함한다. 분석용 결과와 전체 원본·모델은 분리한다. Host 점검기와 recall.sh는 한국시간 10분 구간별로 중복 호출을 방지한다. 유휴 복구 규칙과 제한은 tasks/T-017/REPORTS.md의 13:48 기록을 확인한다.
