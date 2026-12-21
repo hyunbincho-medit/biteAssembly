@@ -104,7 +104,10 @@ def main():
     ap.add_argument('--ema', type=float, default=0.0, help='>0이면 가중치 EMA decay')
     ap.add_argument('--val_subset', default='val')
     ap.add_argument('--val_seed', type=int, default=None, help='검증 잡음 seed (기본: --seed)')
+    ap.add_argument('--clean_v1', action='store_true', help='T-020 정제 train 사용, val/test 유지')
     a = ap.parse_args()
+    from bitedata.quality import training_split
+    train_split = training_split(a)
     val_seed = a.seed if a.val_seed is None else a.val_seed
 
     import lightning as L
@@ -152,7 +155,10 @@ def main():
     exclude = gt_floating_sets(a.drop_gap_mm, 'train', a.gt_audit) if a.drop_gap_mm > 0 else None
     aug = {'mirror': a.aug_mirror, 'partial': a.aug_partial, 'keep': tuple(float(x) for x in a.aug_keep.split(',')),
            'partial_mode': a.aug_partial_mode}
-    train_ds = BiteGarfDataset('train', a.num_points, cut_prob=a.cut_prob, limit=a.limit, exclude=exclude, aug=aug)
+    train_ds = BiteGarfDataset('train', a.num_points, cfg={'split_csv': train_split}, cut_prob=a.cut_prob, limit=a.limit, exclude=exclude, aug=aug)
+    if a.clean_v1:
+        from bitedata.quality import GAPS
+        train_ds.n_excluded = GAPS["train"]
     dl = torch.utils.data.DataLoader(train_ds, batch_size=a.batch_size, shuffle=True, num_workers=a.num_workers,
                                      collate_fn=collate, pin_memory=True, drop_last=True,
                                      persistent_workers=a.num_workers > 0)
@@ -178,8 +184,8 @@ def main():
     log.info(f'GARF 파라미터 {n_param / 1e6:.1f}M (학습 {n_train / 1e6:.1f}M), train {len(train_ds)}세트, epoch당 {len(dl)} step, '
              f'val {len(monitor.sets)}세트, 인코더 {"이어 학습" if a.resume else enc_src}'
              f'{"" if a.encoder_lr_ratio is None else f" (학습함, 학습률 ×{a.encoder_lr_ratio})"}, denoiser 시작 {"이어 학습 " + last_ck if a.resume else init_ckpt}')
-    if exclude is not None or train_ds.aug or geo_on or a.ema > 0:
-        log.info(f'T-015 선택: train 제외 {train_ds.n_excluded}세트(gap>{a.drop_gap_mm}mm), 증강 {train_ds.aug}, '
+    if a.clean_v1 or exclude is not None or train_ds.aug or geo_on or a.ema > 0:
+        log.info(f'T-015 선택: train 제외 {train_ds.n_excluded}세트(gap>{0.5 if a.clean_v1 else a.drop_gap_mm}mm), 증강 {train_ds.aug}, '
                  f'기하 손실 {model.geo}, EMA {a.ema or "끔"}, 검증 seed {val_seed}')
 
     best_path = os.path.join(ck_dir, 'best.json')

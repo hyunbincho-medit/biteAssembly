@@ -129,7 +129,10 @@ def main():
     ap.add_argument('--save_every', type=int, default=50)
     ap.add_argument('--step_log_every', type=int, default=50)
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--clean_v1', action='store_true', help='T-020 정제 train 사용, val/test 유지')
     a = ap.parse_args()
+    from bitedata.quality import training_split
+    train_split = training_split(a)
 
     log_dir = os.path.join(a.runs_dir, 'LOG', a.exp_name)
     ck_dir = os.path.join(a.runs_dir, 'saved_model', a.exp_name)
@@ -145,6 +148,8 @@ def main():
     ck = None
     if a.resume:
         ck = torch.load(last_path, map_location='cpu')
+        if ck['flags'].get('train_split_sha256') != getattr(a, 'train_split_sha256', None):
+            raise ValueError('checkpoint training split mismatch')
         keep = {k: v for k, v in vars(a).items() if k in ('exp_name', 'runs_dir', 'resume', 'epochs', 'num_workers')}
         a = argparse.Namespace(**dict(ck['flags'], **keep))
     torch.manual_seed(a.seed)
@@ -179,7 +184,7 @@ def main():
         del ick
     n_param = sum(p.numel() for p in model.parameters())
 
-    train_ds = BiteEdaDataset('train', args, num_points=a.num_points, cut_prob=a.cut_prob, limit=a.limit)
+    train_ds = BiteEdaDataset('train', args, cfg={'split_csv': train_split}, num_points=a.num_points, cut_prob=a.cut_prob, limit=a.limit)
     if a.repeat > 1:
         train_ds.sets = train_ds.sets * a.repeat
     g = torch.Generator()

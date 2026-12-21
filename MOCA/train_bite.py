@@ -75,7 +75,10 @@ def main():
     ap.add_argument('--resume', action='store_true')
     ap.add_argument('--runs_dir', default=mb.RUNS_DIR)
     ap.add_argument('--repeat', type=int, default=1, help='작은 train 부분집합을 epoch 안에서 반복 (과적합 검사)')
+    ap.add_argument('--clean_v1', action='store_true', help='T-020 정제 train 사용, val/test 유지')
     a = ap.parse_args()
+    from bitedata.quality import training_split
+    train_split = training_split(a)
 
     import lightning as L
     import torch
@@ -136,7 +139,7 @@ def main():
             self.structural_targets_config = {}
 
         def train_dataloader(self):
-            ds = mb.BiteMocaDataset('train', limit=a.limit)
+            ds = mb.BiteMocaDataset('train', split_csv=train_split, limit=a.limit)
             if a.repeat > 1:
                 ds.sets = ds.sets * a.repeat
             return torch.utils.data.DataLoader(
