@@ -11,6 +11,8 @@
 
 ## 우선순위와 중복
 
+- [T-020](../tasks/T-020/TASK.md)은 기존 split_v1을 고정하고 신규 학습에서만 train 품질 필터를 우선 적용한다. 전체 val/test가 주 지표이며 품질군별 보조 분석은 예측 후 수행한다.
+
 - [T-018](../tasks/T-018/TASK.md)은 Host에서 T-010의 이식 방식을 참고해 T-015-E006 단독 추론을 Windows C++ LibTorch 2.8.0에서 검증한다.
 - [T-019](../tasks/T-019/TASK.md)는 T-018의 동일 모델을 Apple Silicon Mac에서 CPU와 MPS 각각 C++로 실행하고 정확도와 속도를 검증한다.
 

@@ -1,6 +1,6 @@
 # T-018 · GARF TorchScript 이식 진행 상태
 
-- 상태 `IN_PROGRESS` · 2026-12-21 12:10 KST · 담당 보고 기준
+- 상태 `REVIEW` · E001~E007 완료 보고 · 총괄 검토 대기
 
 ## 등록 당시 · 2026-12-21 10:03 KST · TODO
 - 보조 P1 · Host RTX 3060 Ti · 담당 역할 GARF Deployment Agent · 작업자 미가동
@@ -27,3 +27,7 @@
 - E005 최종 .pt(`39d289cf…`) 재확인: C++ vs Windows Python TorchScript CUDA·CPU max|ΔT| 0.0, 반복 차이 0.
 - E006(val 428×full/cut, K=1, seed 0, OSI+20): 이식 full 1.346 / cut 1.233 mm, 원본 b1 1.347 / 1.238 mm. 중앙값 변화 −0.001 / −0.004 mm, 새 뒤집힘 0, 새 >5 mm 0, NaN 0, 0.5 mm 이상 악화 0건. 원본 b16은 1.356 / 1.210 mm로 T-015 기록(1.347 / 1.216)을 근접 재현했다. 목표 충족.
 - 진행 중: `.pt` CPU vs 원본 32건 대조(E004 보완, CPU 단독 실행). 다음: E007 속도·메모리(GPU 단독), README, REVIEW 전환.
+- 상태 `REVIEW` · 2026-12-21 14:10 KST · E001~E007 완료
+- 결과: `garf_ts.pt`(SHA-256 `39d289cf…`, aten/prim 122개). 원본 대조 회전 중앙값 0.05°, 이동 0.021~0.029 mm(원본끼리 0.062°/0.024 mm). C++ vs Python TS 같은 장치 차이 0. val full 1.346 / cut 1.233 mm(원본 b1 1.347 / 1.238), 새 뒤집힘·새 >5 mm·NaN 0. 속도 RTX 3060 Ti K=1 C++ 1.65 s(TF32 켬 1.20 s, Python), CPU 33 s. 성공 기준 모두 충족.
+- 코드·기록 1차 커밋 `a966c9a`(사용자 승인, main, push 안 함). README와 E007 기록은 `5ff9c5a`에 반영했다.
+- 필요 결정·승인: D-026 갱신(46번 E006 가중치 1회 복사), 총괄 검토. test 미사용.

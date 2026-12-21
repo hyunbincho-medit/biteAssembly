@@ -453,13 +453,21 @@
 | [T-017-E005](../tasks/T-017/RESULTS.md#t-017-e005) | 실예측 입력 점검 · 75번 모델별 저장 입력 부재로 평가 보류 | Unverified |
 | [T-017-E006](../tasks/T-017/RESULTS.md#t-017-e006) | 원본 삼각형 거리와 희소 점 거리·악화군 판정 비교 | Preliminary |
 | [T-017-E007](../tasks/T-017/RESULTS.md#t-017-e007) | 접촉 공간 분포와 국소 부호 분석 | Preliminary |
-| [T-017-E008](../tasks/T-017/RESULTS.md#t-017-e008) | 삼각형 기반 국소 관통 완화 보정 사전 등록 | Unverified |
+| [T-017-E008](../tasks/T-017/RESULTS.md#t-017-e008) | 국소 관통 완화 · val 100건, L4 개선 및 접촉 재현율 저하 | Preliminary |
+| [T-017-E009](../tasks/T-017/RESULTS.md#t-017-e009) | 접촉 분포 보존 조건 · train 재평가, 새 val 100건 완료 | Preliminary |
+| [T-017-E010](../tasks/T-017/RESULTS.md#t-017-e010) | 최종 이동 보호 · 큰 교란 복구 손실 | Preliminary |
+| [T-017-E011](../tasks/T-017/RESULTS.md#t-017-e011) | adaptive400 완료 · 채택 보류 | Preliminary |
+| [T-017-E012](../tasks/T-017/RESULTS.md#t-017-e012) | 초기 자세 원복 조건 · 400건 탐색 완료 후 별도 1,200건 검증 중 | Preliminary |
 | [T-018-E001](../tasks/T-018/RESULTS.md#t-018-e001) | 환경 및 가중치 확인 | Preliminary |
 | [T-018-E002](../tasks/T-018/RESULTS.md#t-018-e002) | 기본 연산 구현 | Preliminary |
 | [T-018-E003](../tasks/T-018/RESULTS.md#t-018-e003) | TorchScript 변환 | Preliminary |
 | [T-018-E004](../tasks/T-018/RESULTS.md#t-018-e004) | val 16세트 수치 대조 | Preliminary |
 | [T-018-E005](../tasks/T-018/RESULTS.md#t-018-e005) | Windows C++ 예제 대조 | Preliminary |
 | [T-018-E006](../tasks/T-018/RESULTS.md#t-018-e006) | TorchScript val 428세트 full/cut 대조 | Preliminary |
+| [T-018-E007](../tasks/T-018/RESULTS.md#t-018-e007) | 단일 샘플 속도·메모리 및 최종 모델 해시와 배포 문서 | Preliminary |
+| [T-020-E001](../tasks/T-020/RESULTS.md#t-020-e001) | split_v1 거리 품질 재집계 | Verified (집계) |
+| [T-020-E006](../tasks/T-020/RESULTS.md#t-020-e006) | train 전용 정제 분할 생성 | Verified (분할) |
+| [T-020-E007](../tasks/T-020/RESULTS.md#t-020-e007) | 고정 예측 품질군별 보조 평가 | Preliminary |
 
 ## Leaderboard
 
