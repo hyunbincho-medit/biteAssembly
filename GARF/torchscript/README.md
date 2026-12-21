@@ -22,6 +22,7 @@ T-015-E006 GARF 교합 모델(epoch 259, 원 가중치 `best_raw.ckpt`)을 `torc
 | `compare.py` | 원본 기준과 이식 모델(eager 또는 `.pt`)의 단계별 비교, 원본끼리 반복 편차 | torch (+ 원본 기준 npz) |
 | `eval_val.py` | val 정확도: 원본(batch 1·batch 16)과 `.pt`를 같은 입력·지표로 평가. test 사용 금지 | torch(`ts`), 원본 환경(`orig*`) |
 | `extract_val_points.py` | 표준 점 자료가 없을 때 원시 스캔에서 val 점 자료 재생성(`bitedata.extract_points` 그대로) | 원본 환경 |
+| `make_synth_sample.py` | 환자 자료가 아닌 합성 입력(sample 형식)을 플랫폼과 무관하게 비트 단위로 같게 생성. 장치·플랫폼 간 대조용 | numpy |
 | `cpp/garf_infer.cpp`, `cpp/CMakeLists.txt`, `cpp/build_win.bat` | C++ 예제와 Windows 빌드 | LibTorch 2.8.0, MSVC, CMake |
 
 결과물(Git 제외)은 `GARF/runs/torchscript/t015_e006/`에 있습니다. `garf_ts.pt`, `export_report.json`, `opnames.txt`, `sample/`, `e004/`, `e006_val/`, `cpp_out/`, `bench_*.json`이 들어 있습니다.
@@ -139,6 +140,21 @@ $P GARF/torchscript/bench.py $O/garf_ts.pt $O/sample --device cuda --K 1,5 --tf3
 - TF32를 켜면 CUDA가 약 23% 빨라집니다. TF32 끔과의 차이는 회전 0.005~0.008°, 이동 0.001~0.003 mm입니다. 검증(E004~E006)은 모두 TF32 끔 기준이라, 켜려면 C++에서 `at::globalContext().setAllowTF32CuBLAS(true)`를 설정하고 결과를 다시 확인하세요.
 - 메모리는 `torch.cuda.max_memory_allocated` 기준입니다. CUDA 컨텍스트와 캐시를 포함한 실제 GPU 사용량은 이보다 큽니다.
 - 근거: `GARF/runs/torchscript/t015_e006/bench_wsl_cuda.json`, `bench_wsl_cpu.json`, `bench_win_cpp_cuda.txt`.
+
+## 합성 입력으로 장치·플랫폼 대조
+
+실제 스캔에서 뽑은 `sample/`은 환자 유래 자료라 Git으로 공유하지 않습니다. 다른 장비(macOS 등)와 결과를 맞춰 볼 때는 `make_synth_sample.py`로 같은 합성 입력을 각자 만듭니다.
+입력은 턱 크기의 U자 아치 띠 위 둔덕 표면이고, 상악은 임의 강체 변환으로 옮겨 놓은 상태입니다. 교합 정확도 평가용이 아닙니다.
+사칙연산·sqrt와 균등 난수만 쓰므로 numpy만 있으면 어느 플랫폼에서나 같은 파일이 나옵니다(WSL Linux, Windows에서 확인).
+
+```bash
+python GARF/torchscript/make_synth_sample.py                       # → GARF/runs/torchscript/synth_sample/ (Git 제외)
+# 출력 끝의 sha256_all이 아래 값과 같아야 같은 입력입니다(version 1, seed 0, n 2500, K 2)
+#   58fce133f8d79ca28ba01c2983b28d558544e735a152ea8196301c200066c6a2
+python GARF/torchscript/run_pt.py <garf_ts.pt> GARF/runs/torchscript/synth_sample cpu <out.txt> 1 1 2   # 같은 시작 자세(initial.f32), K=2
+```
+
+T-018 `garf_ts.pt`(`39d289cf…`)의 기준 출력과 장치·플랫폼 간 차이는 [T-018 RESULTS](../../tasks/T-018/RESULTS.md)의 "합성 입력 대조"에 있습니다.
 
 ## Windows C++에서 쓰기
 
