@@ -294,3 +294,20 @@
   - E020 규칙을 저장된 test 결과에 적용할지(test 3번째 사용, CPU 계산만 필요)
   - 커밋 6d70e1a 이후 MOCA 코드 변경(회전 앙상블, select_final.py, pool_select.py)의 커밋 여부
 - 총괄 반영 필요: TASKS.md·DASHBOARD.md·DECISIONS.md(최종 test 2번째 사용, 최종 모델 E016)
+
+## 2026-12-21 12:33 KST · 추론 시간·GPU 메모리 측정(사용자 요청) · REVIEW(사용자 확인 대기)
+
+- 사용자 요청으로 47번 RTX 3090에서 MOCA(E016)와 GARF(bite_garf_pub)의 한 세트 추론 시간과 메모리를 쟀다(12:27~12:32, val 100세트, full). 측정 프로세스는 끝났고 GPU는 비어 있다.
+- 결과는 RESULTS.md "T-014 추론 시간·GPU 메모리 측정"에 적었다.
+  - 한 세트씩: MOCA 최종 절차 GPU 0.59 s, GARF 0.42 s다. 메모리는 547 대 451 MiB다.
+  - 16세트씩: MOCA 세트당 0.14 s, GARF 0.33 s다. 메모리는 0.8 대 2.5 GB다.
+  - 후처리(CPU)는 둘 다 0.44 s다.
+- 새 스크립트 `MOCA/bench_infer.py`는 미커밋이다.
+
+## 2026-12-21 13:35 KST · 측정 기록 보완과 커밋(사용자 요청) · REVIEW(사용자 확인 대기)
+
+- 사용자 요청으로 추론 시간 비교를 기록하고 MOCA 변경을 커밋했다.
+- RESULTS.md 측정 절에 시간 정정(앞서 "비슷하다"고 한 답 → 한 세트씩은 MOCA 최종 절차가 1.4배 느림)을 추가했다.
+- 회전 앙상블·select_final.py·pool_select.py는 이미 커밋 e7ad6d0에 들어가 있어 RESULTS.md의 "미커밋" 표기를 고쳤다.
+- 이번 커밋: `MOCA/bench_infer.py`(47번 파일과 해시 같음)와 T-014 RESULTS.md·STATUS.md. Push는 하지 않았다.
+- `MOCA/train_bite.py`의 작업 트리 변경(`--clean_v1`, `bitedata.quality`)은 T-020 쪽 변경이라 이번 커밋에서 뺐다.
