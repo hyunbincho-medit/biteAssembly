@@ -1,4 +1,4 @@
-"""Undo snapshots. All poses operate after file scale and optional stored xform."""
+"""Undo snapshots. All poses operate after file scale and the stored meditMesh xform."""
 
 from __future__ import annotations
 
@@ -11,8 +11,12 @@ import numpy as np
 from .random_transform import Settings
 
 if TYPE_CHECKING:
-    from inference.engine import Engine, Progress
+    from core.pipeline import Run
+    from inference.garf_ts import Engine, Progress
     from mesh_io import Mesh
+    from refinement import Refinement
+
+CHOICES = ("input", "ai", "refined", "gt")
 
 
 @dataclass(frozen=True)
@@ -37,9 +41,19 @@ class PoseState(Pair):
     ai_input: np.ndarray | None = None
     correction: np.ndarray | None = None
     seconds: float | None = None
+    refinement: Refinement | None = None
+    run: Run | None = None
+    choice: str | None = None  # result the current maxilla pose was taken from
 
     def mark_reference(self) -> PoseState:
         return PoseState(self.upper, self.lower, Pair(self.upper, self.lower))
+
+    def with_gt(self, enabled: bool) -> PoseState:
+        """Use (or stop using) the loaded positions as GT. No jaw moves."""
+        if enabled:
+            return replace(self, reference=Pair())
+        choice = None if self.choice == "gt" else self.choice
+        return replace(self, reference=None, choice=choice)
 
     def restore_reference(self) -> PoseState:
         if self.reference is None:
@@ -68,19 +82,72 @@ class PoseState(Pair):
             Trial(settings, seed, Pair(u, l), start),
         )
 
+    def result(self, choice: str) -> np.ndarray | None:
+        """Pose of a stored result: AI input, AI output, refined output or GT."""
+        if choice == "input":
+            return self.ai_input
+        if choice == "ai":
+            return self.ai
+        if choice == "refined":
+            r = self.refinement
+            return r.pose if r is not None and r.usable else None
+        if choice == "gt":
+            return None if self.reference is None else self.target()
+        raise ValueError(choice)
+
+    def select(self, choice: str) -> PoseState:
+        """Show a stored result. Never runs the model again."""
+        pose = self.result(choice)
+        if pose is None:
+            raise ValueError("선택한 결과가 없습니다.")
+        return replace(self, upper=pose.copy(), choice=choice)
+
+    def base(self) -> np.ndarray:
+        """Pose that manual edits are measured from."""
+        if self.choice is not None and self.result(self.choice) is not None:
+            return self.result(self.choice)
+        if self.ai is not None:
+            return self.ai
+        if self.trial:
+            return self.trial.start.upper
+        return self.reference.upper if self.reference else np.eye(4)
+
     def infer(
-        self, engine: Engine, upper: Mesh, lower: Mesh, report: Progress
+        self,
+        engine: Engine,
+        upper: Mesh,
+        lower: Mesh,
+        report: Progress,
+        method: str | None = "w07_a15_lp",
     ) -> PoseState:
-        inputs = lower.pair(self.lower), upper.pair(self.upper)
+        from core.pipeline import align
+
         start = perf_counter()
-        correction = engine.align(*inputs, report)
+        gt = self.target() if self.reference is not None else None
+        run = align(engine, upper, lower, self.upper, self.lower, report, method, gt=gt)
         elapsed = perf_counter() - start
-        result = correction @ self.upper
+        refined = run.refinement.usable and run.refinement.status == "ok"
         return replace(
             self,
-            upper=result,
-            ai=result,
+            upper=(run.refinement.pose if refined else run.ai).copy(),
+            ai=run.ai,
             ai_input=self.upper,
-            correction=correction,
+            correction=run.correction,
             seconds=elapsed,
+            refinement=run.refinement,
+            run=run,
+            choice="refined" if refined else "ai",
         )
+
+    def with_refinement(self, refinement: Refinement, metrics: dict) -> PoseState:
+        """Attach a refinement computed later from the stored AI pose."""
+        run = self.run
+        if run is not None:
+            run = replace(
+                run,
+                refinement=refinement,
+                metrics={**run.metrics, **metrics},
+                timing={**run.timing, "refine_s": refinement.seconds},
+            )
+        state = replace(self, refinement=refinement, run=run)
+        return state.select("refined") if refinement.status == "ok" else state

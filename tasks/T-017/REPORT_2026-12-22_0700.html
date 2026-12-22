@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교합 후처리 연구 보고서 · T-017 · 2026.12.22</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#172d40;font:16px/1.7 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}main{max-width:1020px;margin:25px auto;background:white;box-shadow:0 10px 40px #25405211}
+header{background:#102f45;color:white;padding:35px 5.5% 32px;border-top:7px solid #2ec1ac}header strong,.label{font-size:13px;font-weight:700;color:#007367;letter-spacing:.045em}header strong{color:#8ee7d9}h1{font-size:clamp(28px,4vw,41px);letter-spacing:-.045em;margin:12px 0 5px;line-height:1.35}header p,footer{font-size:13px;color:#d5e8ee}header p{margin:5px 0}section,footer{margin:0 5.5%;padding:26px 0;border-bottom:1px solid #d6e0e5}h2{font-size:23px;line-height:1.45;letter-spacing:-.035em;margin:5px 0 12px}h3{font-size:17px;margin:23px 0 5px}p{margin:9px 0}small,.sub,footer{font-size:14px;color:#526879}b{color:#103e56}aside{background:#fff3df;padding:12px 18px;color:#804407;margin:10px 0}
+.cards,.plots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.cards div{padding:13px 16px;background:#eff6f6;border-radius:6px}.cards div:last-child{background:#f7f2ea}.cards strong{display:block;font-size:clamp(17px,2.1vw,23px);color:#006e65}.cards div:last-child strong{color:#89531c}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap;margin:9px 0}th,td{padding:11px 10px;text-align:right;border-bottom:1px solid #d5e0e5}th:first-child,td:first-child{text-align:left;font-weight:bold}th{background:#eaf1f4}td:last-child{color:#124964}tbody tr:nth-child(even){background:#f7fafb}
+.plot{padding:12px;background:#f6f9fa;border-radius:5px}.bar{display:flex;align-items:center;width:77%;gap:8px;font-size:13px;margin-top:5px}.bar i{display:block;flex-shrink:0;height:9px;border-radius:2px}.base{background:#8198ac}.new{background:#008a78}.legend i{display:inline-block;width:13px;height:10px}
+svg{display:block;width:100%;min-width:640px;font-family:inherit}svg text{fill:#16394e;text-anchor:middle}footer{padding-bottom:33px}a{color:#006e65}ol{padding-left:22px}li{margin:6px 0}
+@media(max-width:740px){main{margin:0}.cards,.plots{grid-template-columns:1fr}.cards div{padding:8px 14px}h2{font-size:20px}body{font-size:15px}.scroll{padding-bottom:5px}}
+@page{size:A4;margin:14mm 13mm}
+@media print{body{background:white;font-size:10pt;line-height:1.5;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{box-shadow:none;margin:0;max-width:none}section,footer{padding:13px 0;margin:0}header{padding:17px}h1{font-size:23pt}h2{font-size:15pt}h3{margin:13px 0 5px}table,small,.sub,footer{font-size:9pt}th,td{padding:6px 4px}.cards,.plots{grid-template-columns:repeat(3,1fr);margin:11px 0}.cards strong{font-size:13pt}.cards div{padding:8px}.scroll{overflow:visible}svg{min-width:0}.page{break-before:page}section,table,svg,.cards,.plots,tr{break-inside:avoid}h2,h3{break-after:avoid}footer{overflow-wrap:anywhere}}
+
+@media print{main{width:auto}article{break-before:page}article:first-child{break-before:auto}article section{break-inside:auto}p{orphans:2;widows:2}header{padding:18px 24px}.cards div{font-size:10pt}h2{margin-top:4px}h3{margin-top:12px}.scroll svg{max-height:77mm}li{margin:4px 0}}
+.flow{display:flex;align-items:center;gap:8px;margin:20px 0;flex-wrap:wrap}.flow b{color:#045f59;background:#e4f4f1;padding:9px 13px;border-radius:4px}.flow span{color:#417081}
+</style></head><body><main>
+<article><header><strong>BITE ASSEMBLY　 /　 T-017　 /　 2026. 12. 22.</strong>
+<h1>교합 후처리 연구 보고서</h1>
+<p>오전 7시 보고서 보완판　·　08시 45분 한국시간 기준　·　내부 연구용</p></header>
+<section><div class="label">01　성과와 판단　 /　 같은 1,200건의 짝 비교</div>
+<h2>큰 교란에서 5 mm 초과 사례가 82건 줄었습니다</h2>
+<p>기존 T-007과 여러 위치에서 다시 정렬을 시도하는 후보 E022를 비교했습니다. 정답 교합에 5 mm 이동과 5° 회전을 준 조건에서 평균 오차가 11.7% 감소했습니다. 오차가 5 mm보다 큰 사례가 여전히 22.1%여서 채택은 보류했습니다.</p>
+<div class="cards"><div><small>평균 오차 · 큰 교란</small><strong>3.649 → 3.222 mm</strong>평균 0.427 mm 감소</div>
+<div><small>5 mm 초과 · 큰 교란</small><strong>347 → 265건</strong>84건 개선, 2건 신규 초과</div>
+<div><small>기록 접촉 소실 · 1 mm와 1°</small><strong>459건 증가</strong>183건 감소, 558건 동일</div></div>
+<div class="scroll"><table><thead><tr><th>초기 교란</th><th>T-007 평균</th><th>E022 평균</th><th>감소율</th><th>5 mm 초과 건수</th></tr></thead><tbody>
+<tr><td>정답 그대로</td><td>0.768 mm</td><td>0.296 mm</td><td>61.4%</td><td>3 → 1</td></tr>
+<tr><td>1 mm · 1°</td><td>0.819 mm</td><td>0.769 mm</td><td>6.1%</td><td>3 → 3</td></tr>
+<tr><td>5 mm · 5°</td><td>3.649 mm</td><td>3.222 mm</td><td>11.7%</td><td>347 → 265</td></tr>
+</tbody></table></div>
+<p class="sub">단위는 상악 표본점의 평균 RMSE입니다. 작을수록 좋습니다. 큰 교란에서 평균 차이의 95% 신뢰구간은 −0.497 ~ −0.361 mm입니다. 세 행은 같은 표본에 교란만 달리한 결과입니다.</p>
+<h3>개선이 남긴 과제</h3>
+<p>큰 교란에서 오차 중앙값은 4.053 → 3.384 mm로 줄고, 1 mm 미만 사례는 169 → 250건으로 늘었습니다. 반면 1 mm·1° 교란에서는 1 mm 미만 사례가 935 → 927건으로 줄었습니다. 평균 오차와 접촉 보존을 함께 평가하는 이유입니다.</p>
+<aside>학습용 스캔에 인위적으로 오차를 준 실험입니다. 실제 AI 예측이나 독립 test에서의 성능, 임상적 유효성은 아직 확인하지 못했습니다.</aside></section></article>
+<article><section><div class="label">02　알고리즘　 /　 접촉 중심과 재탐색</div>
+<h2>하악은 고정하고 상악 전체의 자세만 바꿉니다</h2>
+<p>기본 보정 결과를 먼저 구합니다. 아래 그림은 E014가 상·하악의 접촉 위치를 지키면서 과도한 회전을 줄이는 과정입니다. E022는 그 이후에도 정렬이 불안정한 경우 다른 시작 위치를 시험합니다.</p>
+<div class="scroll"><svg viewBox="0 0 880 352" role="img" aria-label="하악을 고정하고 초기 자세의 접촉을 검사한 뒤 E009로 보정한다. 접촉 중심에서 회전을 줄인 후보가 안전 조건을 통과하면 적용하고 실패하면 E009 결과를 유지한다.">
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#427087" d="M0 0L10 5L0 10Z"/></marker>
+<g id="upper" fill="#c1eee4" stroke="#007c70" stroke-width="2.3" stroke-linejoin="round"><path d="M-95 -44H95V-15Q80 5 67 -9L53 -15L39 -2Q29 5 19 -10L0 -17L-13 -3Q-23 4 -35 -11L-51 -19L-68 -3Q-82 5 -95 -12Z"/><path d="M-53 -43L-51 -19M0 -43V-17M55 -43L53 -15" fill="none"/></g>
+<g id="lower" fill="#d5e2ee" stroke="#53758f" stroke-width="2.3"><path d="M-95 47H95V12Q82 3 67 10L54 0Q48 -3 39 10L21 14L2 0Q-7 -3 -16 12L-34 15L-51 0Q-59 -1 -67 10L-95 16Z"/><path d="M-34 15V46M21 14V46M68 10V46"/></g></defs>
+<rect width="880" height="352" rx="10" fill="#f3f7f9"/>
+<g font-size="17" font-weight="bold"><text x="141" y="34">① 초기 자세 검사</text><text x="440" y="34">② 기본 보정</text><text x="739" y="34">③ 회전 축소 후보</text></g>
+<g transform="translate(141 131)"><use href="#lower"/><use href="#upper" transform="translate(10 -13) rotate(-12)"/></g>
+<g transform="translate(440 131)"><use href="#lower"/><use href="#upper" transform="rotate(8)"/><circle r="5.5" fill="#cc7021"/></g>
+<g transform="translate(739 131)"><use href="#lower"/><use href="#upper" transform="rotate(8)" opacity=".28"/><use href="#upper" transform="rotate(4)"/><circle r="5.5" fill="#cc7021"/><path d="M58 -65Q87 -61 98 -37" stroke="#b95d19" stroke-width="2.5" fill="none" marker-end="url(#arr)"/></g>
+<g stroke="#427087" stroke-width="2" marker-end="url(#arr)" fill="none"><path d="M259 116H311"/><path d="M567 116H618"/><path d="M739 221V244H440V258"/><path d="M330 296H271"/><path d="M550 296H607"/></g>
+<g font-size="15"><text x="141" y="209">접촉 분포와 겹침 확인</text><text x="440" y="209">E009 결과에서 접촉 중심 산출</text><text x="739" y="209">조건을 만족하면 회전량 절반 적용</text></g>
+<rect x="330" y="259" rx="8" width="220" height="74" fill="#183c53"/><rect x="33" y="268" rx="8" width="237" height="56" fill="#e0e9f0"/><rect x="610" y="268" rx="8" width="237" height="56" fill="#c6eee4"/>
+<g font-size="16" font-weight="bold"><text x="440" y="289" style="fill:white">접촉·관통·이동량</text><text x="440" y="311" style="fill:white">조건을 모두 통과했나?</text><text x="151" y="302">미통과　E009 결과 유지</text><text x="729" y="302">통과　회전 축소 적용</text></g>
+</svg></div>
+<p class="sub">녹색은 상악, 파란색은 고정된 하악, 주황색 점은 보정 후 접촉 중심입니다. 원리를 설명하는 개념도입니다.</p>
+<div class="flow"><b>접촉·겹침 검사</b><span>→</span><b>회전 완화</b><span>→</span><b>여러 위치에서 재정렬</b><span>→</span><b>적용 또는 유지</b></div>
+<ol><li><b>E014</b>　접촉점을 70% 이상 유지하고 관통 의심 면적과 깊이가 늘지 않을 때만 회전량을 줄입니다.</li>
+<li><b>E021</b>　표면에서 신뢰할 수 있는 대응점이 충분한지에 따라 재탐색 경로를 나눕니다.</li>
+<li><b>E022</b>　초기 접촉이 약하고 중간 깊이의 겹침이 의심되면 표면을 따라 시작 위치를 바꿔 다시 정렬합니다. 조건에 맞는 후보가 없으면 원래 보정을 유지합니다.</li></ol>
+<h3>같은 큰 교란에서 5 mm 초과 건수</h3>
+<div class="scroll"><table><thead><tr><th>단계</th><th>T-007</th><th>E014</th><th>E021</th><th>E022</th></tr></thead><tbody>
+<tr><td>1,200건 중</td><td>347</td><td>349</td><td>271</td><td>265</td></tr></tbody></table></div>
+<p>처음 E014는 기존보다 2건 늘었습니다. 이후 재탐색으로 78건, 6건을 차례로 줄였습니다. E022의 추가 탐색 시간은 평균 0.53초, 상위 5% 경계는 6.07초로 처리 시간의 편차가 큽니다.</p></section></article>
+<article><section><div class="label">03　야간 연구와 실행 이력　 /　 12월 21일~22일</div>
+<h2>스캔 경계에서 놓치는 겹침을 확인했습니다</h2>
+<p>로컬 합성 시험에서 치아 표면이 잘린 가장자리를 별도로 검사했습니다. 정확히 정렬된 경우와 미세한 교란에서는 원래 자세를 지켰습니다. 표면이 잘린 조건에서는 일부 보정이 오히려 불리해 새 규칙은 채택하지 않았습니다.</p>
+<div class="scroll"><table><thead><tr><th>합성 조건</th><th>기존 경계 검사 적용 E085</th><th>E092</th><th>판단</th></tr></thead><tbody>
+<tr><td>완전한 표면 · 기울기</td><td>0.180 mm</td><td>0.159 mm</td><td>감소</td></tr>
+<tr><td>완전한 표면 · 측방</td><td>0.311 mm</td><td>0.278 mm</td><td>감소</td></tr>
+<tr><td>잘린 표면 · 기울기</td><td>0.245 mm</td><td>0.245 mm</td><td>동일</td></tr>
+<tr><td>잘린 표면 · 측방</td><td>0.318 mm</td><td>0.325 mm</td><td>증가</td></tr>
+</tbody></table></div>
+<p class="sub">E093 합성 128회 중 근접 영역의 평균 오차입니다. 앞쪽 1,200건의 스캔 결과와 측정 방식이 달라 직접 비교하지 않습니다.</p>
+<p><b>E094 추가 점검</b>　경계 때문에 보류한 14건 모두에서 실제로 경보 조건을 만족하는 위치가 있었습니다. 두 가지 밀도의 점 표본 검사로는 6건만 찾았습니다. 경계 검사를 유지하고, 위험한 회전 대신 위치만 옮기는 방법을 다음에 검토합니다.</p>
+<h3>실행 상태와 자료의 기준 시점</h3>
+<ul><li>75번 서버는 12월 21일 18시 22분이 마지막 실측입니다. E026·E029·E033이 실행 중이었고 이후 종료 여부는 확인되지 않았습니다.</li>
+<li>12월 22일 05·06·07시 자동 연구와 06시 25분 해설 작성은 작업공간 지출 한도로 실패했습니다. 06시 58분 보고서는 연결 장애로 전날 16시 09분 자료를 사용했습니다.</li>
+<li>08시 연구가 재개돼 08시 15분까지 로컬 E087~E094를 마쳤습니다. 08시 44분에도 75번 SSH는 인증 전 응답 시간 초과로 상태 확인에 실패했습니다.</li></ul>
+<p>다음 단계는 연결 복구 후 기존 실행과 저장 결과를 검산하고, 중복이 없을 때만 후속 실험을 배정하는 것입니다.</p>
+</section><footer>근거　T-017 실험 기록 E014·E021·E022·E093·E094 및 실행 로그. 개별 환자 정보와 외부 연결이 없는 오프라인 보완판입니다.</footer></article>
+</main></body></html>

@@ -34,17 +34,18 @@ class HeartbeatTest(unittest.TestCase):
             return result['state']
 
     def test_next_tick_and_backoff(self):
-        self.assertEqual(self.check(start=True),'idle')
-        self.assertEqual(self.check(12,0),'idle')
+        self.assertEqual(self.check(),'idle')
+        self.assertEqual(self.check(12,0,start=True),'idle')
         self.assertEqual(self.check(12,dry=True),'idle')
         self.assertEqual(self.check(12,start=True),'idle')
         self.log.write_text('20261221-121000 hourly started id=x\n20261221-121010 hourly exit=1 id=x\n')
         self.assertEqual(self.check(12,11),'idle')
-        self.assertEqual(self.check(12,20,start=True),'idle')
+        self.assertEqual(self.check(12,20),'idle')
         with self.log.open('a') as log:
             log.write('20261221-122000 hourly started id=y\n20261221-122010 hourly exit=1 id=y\n')
         self.assertEqual(self.check(12,30),'idle')
-        self.assertEqual(self.check(13,10,start=True),'idle')
+        self.assertEqual(self.check(13,10),'idle')
+        self.assertEqual(self.check(13,20,start=True),'idle')
 
     def test_empty_queue_after_clean_exit(self):
         self.log.write_text('20261221-130000 hourly started id=x\n20261221-130218 hourly exit=0 id=x\n')
@@ -59,9 +60,9 @@ class HeartbeatTest(unittest.TestCase):
     def test_delayed_agent_and_duplicates(self):
         self.log.write_text('20261221-134001 hourly started id=z\n20261221-134459 hourly exit=0 id=z\n')
         self.assertEqual(self.check(13,49),'idle')
-        self.assertEqual(self.check(13,50,start=True),'idle')
+        self.assertEqual(self.check(13,50),'idle')
         self.assertEqual(self.check(14,0),'idle')
-        self.assertEqual(self.check(14,10,start=True),'idle')
+        self.assertEqual(self.check(14,10),'idle')
 
 
     def test_running_and_missing(self):
@@ -103,7 +104,7 @@ class HeartbeatTest(unittest.TestCase):
     def test_audit_never_requests_a_second_session(self):
         self.log.write_text('20261221-130000 hourly started id=a\n20261221-132100 hourly exit=0 id=a\n')
         self.assertEqual(self.check(13,21,audit=True),'idle')
-        self.assertEqual(self.check(13,30,start=True),'idle')
+        self.assertEqual(self.check(14,0,start=True),'idle')
         self.assertEqual(self.check(13,30,audit=True),'idle')
 
     def test_failed_probe_does_not_trigger_research(self):
@@ -113,4 +114,39 @@ class HeartbeatTest(unittest.TestCase):
             event = hb.check()
             self.assertTrue(event['alert'])
             self.assertEqual(event['state'],'unknown')
+            run.assert_not_called()
+
+    def test_handoff_and_normal_work_skip_model_even_on_hour(self):
+        self.status.update(queues=['E038/queue1'],last=1970)
+        self.assertEqual(self.check(12,0),'handoff')
+        self.status['jobs']=[dict(live=True,updated=1999)]
+        self.assertEqual(self.check(12,0),'running')
+        self.assertEqual(self.check(7,0,day=22),'running')
+
+    def test_event_backoff_and_new_completion(self):
+        self.log.write_text('20261221-115900 event started id=x\n20261221-120100 event exit=0 id=x\n')
+        self.assertEqual(self.check(12,10),'idle')
+        self.status['success']=datetime(2026,12,21,12,5,tzinfo=hb.KST).timestamp()
+        self.assertEqual(self.check(12,10,start=True),'idle')
+        self.assertEqual(self.check(12,10,busy=True),'researching')
+
+    def test_network_recovery_after_three_ticks_only(self):
+        with patch.object(hb,'HOST',self.host), patch.object(hb,'datetime') as clock,                 patch.object(hb,'probe',side_effect=OSError), patch.object(hb.subprocess,'run') as run:
+            clock.strptime.side_effect = datetime.strptime
+            run.return_value.returncode=0
+            for idx,minute in enumerate((0,10,20),1):
+                clock.now.return_value=datetime(2026,12,21,13,minute,tzinfo=hb.KST)
+                self.assertEqual(hb.check()['consecutive_failures'],idx)
+                self.assertEqual(hb.check(audit=True)['consecutive_failures'],idx)
+                self.assertEqual(run.call_count,int(idx==3))
+            self.assertTrue(hb.check(permit=True)['permitted'])
+            self.assertEqual(run.call_count,1)
+
+    def test_service_recheck_under_lock(self):
+        with patch.object(hb,'HOST',self.host),patch.object(hb,'datetime') as clock,                 patch.object(hb,'probe',return_value=self.status),patch.object(hb.subprocess,'run') as run:
+            clock.now.return_value=datetime(2026,12,21,13,0,tzinfo=hb.KST)
+            clock.strptime.side_effect=datetime.strptime
+            self.assertTrue(hb.check(permit=True)['permitted'])
+            self.status['jobs']=[dict(live=True,updated=1980)]
+            self.assertFalse(hb.check(permit=True).get('permitted'))
             run.assert_not_called()

@@ -20,7 +20,7 @@ class Settings:
     degrees: float = 180
     limits: tuple[float, float, float] = (10, 10, 10)
     upper: bool = True
-    lower: bool = True
+    lower: bool = False  # v1.2.0: maxilla only by default, the mandible keeps its pose
     joint: bool = False
     recenter: bool = False
 

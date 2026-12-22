@@ -43,3 +43,28 @@ def test_release_manifest(tmp_path):
     assert manifest.read_text().splitlines() == [
         f"{hashlib.sha256(name.encode()).hexdigest()}  {name}" for name in names
     ]
+
+
+def test_release_product_by_version(tmp_path):
+    """v1.2.0 packages MEDIT Bite Assembly with the TorchScript model."""
+    assert release.product("1.1.0")["name"] == "BiteAlignment"
+    spec = release.product("1.2.0")
+    assert spec["name"] == "MEDITBiteAssembly"
+    assert (release.ROOT / "packaging" / spec["script"]).is_file()
+    for relative in (
+        "MEDITBiteAssembly.exe",
+        "README.md",
+        "licenses/GARF.txt",
+        "weights/garf_ts.pt",
+        "_internal/python311.dll",
+        "_internal/torch/lib/torch_cuda.dll",
+        "_internal/torch/lib/torch_cpu.dll",
+        "_internal/torch/testing/_internal/logging_tensor.py",
+        "_internal/turbojpeg.dll",
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(b"test")
+    release.check_source(tmp_path, spec)
+    with pytest.raises(SystemExit, match="Missing"):
+        release.check_source(tmp_path, release.LEGACY)

@@ -1,6 +1,6 @@
 # T-016 · VoxelMIP Stage 2 구조 개선과 양악 Attention 효과
 
-핵심 P1 · 45번 전용 컨테이너 · [상태](STATUS.md) · [결과](RESULTS.md) · [실험별 보고](REPORTS.md)
+핵심 P1 · 45번 전용 컨테이너 · [상태](STATUS.md) · [결과](RESULTS.md) · [실험별 보고](REPORTS.md) · [최종 보고서](FINAL_REPORT.md)
 
 ## 목적과 근거
 

@@ -1,6 +1,6 @@
 # T-016 · VoxelMIP Stage 2 구조 대조 결과
 
-[실험별 보고](REPORTS.md) · [설계](TASK.md) · [상태](STATUS.md)
+[최종 결과 보고서와 원인 분석](FINAL_REPORT.md) · [실험별 보고](REPORTS.md) · [설계](TASK.md) · [상태](STATUS.md)
 
 ## 실행 전 등록 · 2026-12-18 14:22 KST
 

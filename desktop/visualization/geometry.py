@@ -26,8 +26,13 @@ def poly(points: np.ndarray, faces: np.ndarray) -> vtkPolyData:
 
 
 def distance(points: np.ndarray, target: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """Signed distance (mm) from points to the target surface.
+
+    The sign follows the target's outward normal at the closest point: negative values lie
+    behind the target surface, i.e. penetrate the opposing jaw.
+    """
     implicit = vtkImplicitPolyDataDistance()
     implicit.SetInput(poly(target, faces))
     result = vtkDoubleArray()
     implicit.EvaluateFunction(numpy_to_vtk(np.ascontiguousarray(points)), result)
-    return np.abs(vtk_to_numpy(result))
+    return vtk_to_numpy(result).copy()

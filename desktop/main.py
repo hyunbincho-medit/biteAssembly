@@ -12,10 +12,13 @@ def main() -> int:
         os.environ.setdefault("TORCH_DEVICE_BACKEND_AUTOLOAD", "0")
     from PySide6.QtWidgets import QApplication
 
+    from ui.style import apply_theme
     from ui.window import MainWindow
+    from version import APP_NAME
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Bite Alignment")
+    app.setApplicationName(APP_NAME)
+    apply_theme(app)
     w = MainWindow()
     w.resize(
         min(w.width(), int(app.primaryScreen().availableGeometry().width() * 0.93)),
@@ -29,13 +32,19 @@ def main() -> int:
         app.processEvents()
         result = verify(w, "--cpu" in sys.argv)
         w.close()
-        report().write_text(json.dumps(result, indent=2), encoding="utf8")
+        report().write_text(
+            json.dumps(result, indent=2, ensure_ascii=False), encoding="utf8"
+        )
         return 0
+    if "--no-preload" not in sys.argv:
+        w.preload()
     return app.exec()
 
 
 def report() -> Path:
-    return Path(os.getenv("TEMP", ".")) / "BiteAlignment-selftest.json"
+    from version import EXE_NAME
+
+    return Path(os.getenv("TEMP", ".")) / f"{EXE_NAME}-selftest.json"
 
 
 if __name__ == "__main__":

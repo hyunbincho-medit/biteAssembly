@@ -19,10 +19,16 @@ def export_files(
     upper: Mesh,
     pose: np.ndarray | PoseState,
     ai: np.ndarray | None = None,
+    inputs: bool = False,
 ) -> Path:
+    """Write the aligned pair and transform.json into a new BiteResult folder.
+
+    With ``inputs`` and a random transform applied, also writes the randomly transformed
+    input pair (maxilla_input, mandible_input) exactly as the AI received it.
+    """
     if ext not in ("ply", "stl"):
         raise ValueError("저장 형식은 STL 또는 PLY입니다.")
-    from inference.metadata import SHA
+    from version import APP_NAME, VERSION
 
     def description(m: Mesh) -> dict:
         return {
@@ -36,12 +42,10 @@ def export_files(
     state = pose if isinstance(pose, PoseState) else PoseState(upper=pose, ai=ai)
     pose, ai = state.upper, state.ai
     lower_final = state.lower @ lower.initial
-    base = (
-        state.trial.start.upper
-        if state.trial
-        else (state.reference.upper if state.reference else np.eye(4))
-    )
+    base = state.base()
+    run = state.run
     info = {
+        "app": {"name": APP_NAME, "version": VERSION},
         "unit": "mm",
         "vectors": "column",
         "frame": "loaded mandible"
@@ -58,29 +62,46 @@ def export_files(
         "lower": description(lower),
         "upper": description(upper),
         "ai": None if ai is None else ai.tolist(),
-        "manual": (pose @ np.linalg.inv(ai if ai is not None else base)).tolist(),
+        "refinement": None if state.refinement is None else state.refinement.record(),
+        "refined": None
+        if state.result("refined") is None
+        else state.result("refined").tolist(),
+        "selected": state.choice,
+        "manual_base": base.tolist(),
+        "manual": (pose @ np.linalg.inv(base)).tolist(),
         "alignment": pose.tolist(),
         "final": (pose @ upper.initial).tolist(),
         "mandible_final": lower_final.tolist(),
-        "model": None
-        if ai is None
-        else {
-            "name": "bite_garf_pub/last.ckpt",
-            "sha256": SHA,
-            "steps": 20,
-            "seed": 0,
-            "points_per_jaw": 2500,
-        },
+        "run": None if run is None else run.record(),
+        "model": None if run is None else run.model,
     }
+    meshes = [
+        ("mandible", lower, lower_final),
+        ("maxilla_aligned", upper, pose @ upper.initial),
+    ]
+    trial = state.trial
+    if inputs and trial is not None:
+        start = [trial.start.upper @ upper.initial, trial.start.lower @ lower.initial]
+        meshes += [
+            ("maxilla_input", upper, start[0]),
+            ("mandible_input", lower, start[1]),
+        ]
+        info["random_input"] = {
+            "saved": True,
+            "maxilla_input": {"file": f"maxilla_input.{ext}", "final": start[0]},
+            "mandible_input": {"file": f"mandible_input.{ext}", "final": start[1]},
+        }
+    else:
+        info["random_input"] = {
+            "saved": False,
+            "reason": "not requested" if not inputs else "no random transform",
+        }
     directory.mkdir(parents=True, exist_ok=True)
     # Publish only complete results, never overwrite an existing case.
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         staging = Path(tmp) / "pair"
         staging.mkdir()
-        for label, m, t in [
-            ("mandible", lower, lower_final),
-            ("maxilla_aligned", upper, pose @ upper.initial),
-        ]:
+        for label, m, t in meshes:
             mesh = trimesh.Trimesh(m.points(t), m.faces, process=False)
             (staging / f"{label}.{ext}").write_bytes(mesh.export(file_type=ext))
         (staging / "transform.json").write_text(

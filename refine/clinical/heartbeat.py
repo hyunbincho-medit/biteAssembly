@@ -12,7 +12,7 @@ KST = timezone(timedelta(hours=9))
 END = datetime(2026,12,28,9,tzinfo=KST)
 HOST = Path('refine/runs/T-017/host')
 PROBE = """
-import json, os, pathlib, re, time
+import hashlib, json, os, pathlib, re, time
 base = pathlib.Path('refine/runs/T-017')
 assert base.is_dir()
 jobs = []
@@ -49,6 +49,17 @@ for pattern in ('E*/pid','E*/*/pid','E*/*/*/pid'):
                     (proc/'stat').read_text().split(') ')[-1][0] not in 'ZX')
         except FileNotFoundError:
             live = False
+        # Keep the interrupted tree intact. Only retire its missing-exit alert
+        # when the replacement has verified all saved rows under the same manifest.
+        if not live and directory==base/'E033/residual1' and pid==17255:
+            resumed = base/'E033/resume1'
+            origin = resumed/'origin.json'
+            if origin.is_file() and (resumed/'pid').is_file():
+                info = json.loads(origin.read_text())
+                if (info.get('source')=='E033/residual1' and info.get('reused')==1093
+                        and info.get('manifest')==hashlib.sha256((directory/'manifest.json').read_bytes()).hexdigest()
+                        ==hashlib.sha256((resumed/'manifest.json').read_bytes()).hexdigest()):
+                    continue
         stamps = [pidfile.stat().st_mtime]
         for name in ['worker.log','progress.json','done.json']:
             p = directory/name
@@ -62,11 +73,25 @@ for pattern in ('E*/pid','E*/*/pid','E*/*/*/pid'):
                 if type(progress.get(key)) is int:
                     job[key] = progress[key]
         jobs.append(job)
+# A live supervisor is validating a handoff even between two workers.
+queues=[]
+for sup in base.glob('E*/queue*/supervisor.pid'):
+    folder=sup.parent
+    if (folder/'exit').exists():
+        continue
+    proc=pathlib.Path('/proc')/sup.read_text().strip()
+    try:
+        if ((proc/'cwd').resolve(strict=True)==pathlib.Path.cwd() and
+            (proc/'stat').read_text().split(') ')[-1][0] not in 'ZX' and
+            b'refine.clinical.' in (proc/'cmdline').read_bytes()):
+            queues.append(folder.relative_to(base).as_posix())
+    except FileNotFoundError:
+        pass
 for marker in base.glob('E*/queue*/exit'):
     rc = marker.read_text().strip()
     if rc.isdecimal() and rc not in ('0','75'):
         last_failure = max(last_failure,marker.stat().st_mtime)
-print(json.dumps(dict(stop=(base/'STOP').exists(),jobs=jobs,completed=done,
+print(json.dumps(dict(stop=(base/'STOP').exists(),jobs=jobs,queues=queues,completed=done,
                       failures=failures,last=last,success=last_success,
                       failure=last_failure,now=time.time())))
 """
@@ -82,13 +107,15 @@ def classify(status, agent):
         return 'stalled'
     if jobs:
         return 'running'
+    if status.get('queues'):
+        return 'stalled' if status.get('last') and status['now']-status['last']>=1800 else 'handoff'
     return 'researching' if agent else 'idle'
 
 
 def probe():
     cmd = ['ssh','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
-           '-o','ConnectTimeout=8','-p','2222','hbcho@10.100.16.75',
-           'cd /mnt/c/repo/biteAssembly && python3 -B -']
+           '-o','ConnectTimeout=8','-p','22','hbcho@10.100.16.160',
+           'cd /data1/hbcho/biteAssembly/refine/runs/T-017/work && python3 -B -']
     reply = subprocess.run(cmd,input=PROBE,text=True,capture_output=True,timeout=30,check=True)
     return json.loads(reply.stdout)
 
@@ -104,14 +131,14 @@ def busy():
 
 def already_called(now, log):
     prefix = now.strftime('%Y%m%d-%H%M')[:-1]
-    return any(line.startswith(prefix) and ' hourly started' in line for line in log.splitlines())
+    return any(line.startswith(prefix) and (' hourly started' in line or ' event started' in line) for line in log.splitlines())
 
 
 def outcome(status, state, log):
     """Do not equate a clean agent exit with an experiment start."""
-    if state in ('stopped','stalled','missing_exit','researching','running'):
+    if state in ('stopped','stalled','missing_exit','researching','running','handoff'):
         return state
-    calls = re.findall(r'^(\d{8}-\d{6}) hourly started(?: id=(\S+))?$',log,re.M)
+    calls = re.findall(r'^(\d{8}-\d{6}) (?:hourly|event) started(?: id=(\S+))?$',log,re.M)
     if not calls:
         return 'idle'
     stamp,owner = calls[-1]
@@ -123,7 +150,7 @@ def outcome(status, state, log):
     if status.get('success',0) >= start.timestamp():
         return 'completed_waiting'
     suffix = ' id='+re.escape(owner) if owner else ''
-    exits = re.findall(r'^\d{8}-\d{6} hourly exit=(\d+)'+suffix+'$',log,re.M)
+    exits = re.findall(r'^\d{8}-\d{6} (?:hourly|event) exit=(\d+)'+suffix+'$',log,re.M)
     if not exits or exits[-1]!='0':
         return 'session_failed'
     return 'no_experiment'
@@ -138,45 +165,75 @@ def save_event(event):
     tmp.replace(HOST/'latest.json')
 
 
-def check(dry=False, audit=False):
-    now = datetime.now(KST)
-    if now>=END or (HOST/'STOP').exists() or (HOST.parent/'STOP').exists():
-        return dict(time=now.isoformat(),state='stopped')
-    event = dict(time=now.isoformat(),requested=False)
+def blocked(now):
+    return (now>=END or any(p.exists() for p in
+            (HOST/'STOP', HOST.parent/'STOP', HOST/'migrate160/active')))
+
+
+def recent_failure_count(now):
+    # Only scheduled samples count. Retries and reports must not advance this counter.
     try:
-        status = probe()
-        agent = busy()
-        state = classify(status,agent)
-        log = HOST/'events.log'
-        history = log.read_text() if log.exists() else ''
-        result = outcome(status,state,history)
-        event.update(outcome=result, alert=result in ('stalled','missing_exit','approval_blocked',
+        x=json.loads((HOST/'network.json').read_text())
+        if 0 <= now.timestamp()-x['stamp'] <= 960:
+            return x['count'],x['stamp']
+    except (OSError,ValueError,KeyError,TypeError):
+        pass
+    return 0,0
+
+
+def check(dry=False, audit=False, permit=False):
+    now=datetime.now(KST)
+    event=dict(time=now.isoformat(),requested=False)
+    if blocked(now):
+        return dict(event,state='stopped')
+    agent=False if permit else busy()
+    log=HOST/'events.log'
+    history=log.read_text() if log.exists() else ''
+    offline=False
+    try:
+        status=probe()
+        state=classify(status,agent)
+        result=outcome(status,state,history)
+        event.update(outcome=result,alert=result in ('stalled','missing_exit','approval_blocked',
                      'experiment_failed','session_failed','no_experiment'),
                      remote_blocked=(HOST/'remote.blocked').exists(),
                      idle_seconds=max(0,int(status['now']-status['last'])) if
                      not status['jobs'] and status.get('last') else None,
                      state=state,agent=agent,jobs=status['jobs'],finished=status['completed'],
-                     failed=status['failures'])
+                     queues=status.get('queues',[]),failed=status['failures'])
     except (subprocess.SubprocessError,OSError,ValueError,KeyError) as exc:
-        event.update(state='unknown',outcome='unknown',alert=True,error=type(exc).__name__)
+        offline=True
+        state=result='unknown'
+        event.update(state=state,outcome=result,alert=True,error=type(exc).__name__)
+    count,stamp=recent_failure_count(now)
+    if not (dry or audit or permit):
+        if not offline:
+            count=0
+        elif now.timestamp()-stamp>=540:
+            count+=1
+        tmp=HOST/'network.tmp'
+        tmp.write_text(json.dumps(dict(count=count,stamp=now.timestamp())))
+        tmp.replace(HOST/'network.json')
+    if offline:
+        event['consecutive_failures']=count
+    if (dry or audit or agent or state not in ('idle','missing_exit','stalled','unknown')
+            or (offline and count<3) or (HOST/'remote.blocked').exists()
+            or already_called(now,history)):
         return event
-    # The hourly timer stays active. Bridge gaps between planned runs at ten-minute ticks.
-    if dry or audit or agent or state not in ('idle','missing_exit','stalled'):
-        return event
-    if not history or already_called(now,history) or event['remote_blocked']:
-        return event
-    # Avoid repeatedly invoking a failing session, or competing with a stalled process.
-    if result in ('session_failed','experiment_failed','missing_exit','stalled'):
-        starts = sum(line.startswith(now.strftime('%Y%m%d-%H')) and ' hourly started' in line
-                     for line in history.splitlines())
-        if starts >= 2:
-            event['backoff'] = True
+    # A new completion can trigger analysis immediately. Retry an unchanged
+    # problem or an empty plan at most once per hour.
+    starts=re.findall(r'^(\d{8}-\d{6}) (?:event|hourly) started',history,re.M)
+    if starts:
+        start=datetime.strptime(starts[-1],'%Y%m%d-%H%M%S').replace(tzinfo=KST)
+        if result!='completed_waiting' and (now-start).total_seconds()<3600:
+            event['backoff']=True
             return event
-    current = datetime.now(KST)
-    if (now.minute == 0 or busy() or (HOST/'STOP').exists() or (HOST.parent/'STOP').exists()
-            or (HOST/'remote.blocked').exists() or current >= END or
-            current.strftime('%Y%m%d-%H%M')[:-1] != now.strftime('%Y%m%d-%H%M')[:-1]):
+    current=datetime.now(KST)
+    if (blocked(current) or (not permit and busy()) or (HOST/'remote.blocked').exists()
+            or current.strftime('%Y%m%d-%H%M')[:-1]!=now.strftime('%Y%m%d-%H%M')[:-1]):
         return event
+    if permit:
+        return dict(event,permitted=True)
     try:
         result = subprocess.run(['systemctl','--user','start','--no-block','t017-research.service'],
                                 capture_output=True,timeout=15)
@@ -192,8 +249,14 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--dry-run',action='store_true')
     parser.add_argument('--audit',action='store_true')
+    parser.add_argument('--permit',action='store_true')
     args=parser.parse_args()
-    record=check(args.dry_run,args.audit)
+    record=check(args.dry_run,args.audit,args.permit)
+    if args.permit:
+        if not record.get('permitted'):
+            raise SystemExit(1)
+        print(record['outcome'])
+        raise SystemExit(0)
     line=json.dumps(record,sort_keys=True)
     print(line)
     if not args.dry_run:

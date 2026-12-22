@@ -28,6 +28,7 @@ def test_view(qtbot):
     w.show()
     w.view.Initialize()
     w.loaded(pair())
+    assert w.windowTitle().startswith("MEDIT Bite Assembly 1.2.0")
     w.shows[0].toggle()
     assert not w.view.actors[0].GetVisibility()
     w.alphas[1].setValue(37)
