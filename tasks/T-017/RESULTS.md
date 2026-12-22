@@ -52,6 +52,17 @@ L6에서 T-007 대비 E100의 중앙값은 29.0%, 5 mm 초과 건수는 29.1% �
 - 160번 `work/refine/runs/T-017/`에 E100/consensus1, E105/bidir1, E127/near1, E128/matched1 등의 실행 기록을 유지한다. 같은 폴더의 `source-20261223.git`에 전용 연구·검산 Python 소스 283개를 커밋 `3354a943b6d6fb016d1be88c19a01104a12d3326`으로 보존했다. 75번은 이전 기록을 보존한다.
 - 12월 23일 05:51 E128 종료 후 06시 자동 승인 거부로 후속 검산이 지연됐다. 07:57 사용자 일시 중지 후 기존 집계만 확인했다. 이 운영 중단과 이미 완료한 후보의 수치 미달은 구분한다. [최종 상태](STATUS.md)와 아래 실험별 기록에 근거를 남겼다.
 
+### 종료 시점의 재확인 방법
+
+작업 PC의 결과 본문, 측정 코드, 보고서와 종료 상태는 커밋 `e76f85e1556a462f4a5f7656d907e645efb3e434`에 포함됐다. 공유 저장소에서 T-014 기록과 같은 커밋에 들어가 제목에는 T-014만 표시된다. 다음 명령으로 T-017 변경만 확인할 수 있다.
+
+```bash
+git show e76f85e -- tasks/T-017 refine/clinical
+python -B -m unittest refine.clinical.test_penetration_guard_t017 refine.clinical.test_penetration_metrics_t017 refine.clinical.test_penetration_preserve_t017 refine.clinical.test_daily_t017
+```
+
+Host의 `torch_280` 환경에서 위 단위 테스트 15개가 통과했다. 검사 대상은 침투와 접촉 경계, GT 분리, 공통 지표 대조 및 보고서 생성이다. 기존 실험을 다시 실행하거나 실제 모델의 성능을 새로 측정하지 않았다. 160번에만 있는 별도 커밋은 전용 작업 루트에서 `git --git-dir=refine/runs/T-017/source-20261223.git log -1 --oneline`으로 확인할 수 있다.
+
 ## Test 사용 이력
 
 T-017 사용 0회. 다른 연구의 기존 사용 이력은 별도다.
