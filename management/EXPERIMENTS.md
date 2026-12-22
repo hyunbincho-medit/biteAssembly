@@ -500,6 +500,13 @@
 | [T-018-E005](../tasks/T-018/RESULTS.md#t-018-e005) | Windows C++ 예제 대조 | Preliminary |
 | [T-018-E006](../tasks/T-018/RESULTS.md#t-018-e006) | TorchScript val 428세트 full/cut 대조 | Preliminary |
 | [T-018-E007](../tasks/T-018/RESULTS.md#t-018-e007) | 단일 샘플 속도·메모리 및 최종 모델 해시와 배포 문서 | Preliminary |
+| [T-019-E001](../tasks/T-019/RESULTS.md#t-019-e001) | 상세 결과 기록 참조 | Unverified |
+| [T-019-E002](../tasks/T-019/RESULTS.md#t-019-e002) | 상세 결과 기록 참조 | Unverified |
+| [T-019-E003](../tasks/T-019/RESULTS.md#t-019-e003) | 상세 결과 기록 참조 | Unverified |
+| [T-019-E004](../tasks/T-019/RESULTS.md#t-019-e004) | 상세 결과 기록 참조 | Unverified |
+| [T-019-E005](../tasks/T-019/RESULTS.md#t-019-e005) | 상세 결과 기록 참조 | Unverified |
+| [T-019-E006](../tasks/T-019/RESULTS.md#t-019-e006) | 상세 결과 기록 참조 | Unverified |
+| [T-019-E007](../tasks/T-019/RESULTS.md#t-019-e007) | 상세 결과 기록 참조 | Unverified |
 | [T-020-E001](../tasks/T-020/RESULTS.md#t-020-e001) | split_v1 거리 품질 재집계 | Verified (집계) |
 | [T-020-E006](../tasks/T-020/RESULTS.md#t-020-e006) | train 전용 정제 분할 생성 | Verified (분할) |
 | [T-020-E007](../tasks/T-020/RESULTS.md#t-020-e007) | 고정 예측 품질군별 보조 평가 | Preliminary |

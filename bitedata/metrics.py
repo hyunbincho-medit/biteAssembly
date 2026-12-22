@@ -98,7 +98,8 @@ def summarize(rows):
     for k in ('rot_err_deg', 'trans_err_mm', 'rmse_mm'):
         s[f'{k}_mean'] = df[k].mean()
         s[f'{k}_median'] = df[k].median()
-    for th in (0.5, 1.0, 2.0, 5.0):
+    s['rmse_mm_p95'] = df['rmse_mm'].quantile(0.95)   # D-034 실패 관리(세트별 RMSE의 95% 지점)
+    for th in (0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0, 5.0):   # 0.05~0.3은 D-034 목표 추적용
         s[f'rmse<{th}mm'] = (df['rmse_mm'] < th).mean()
     for k in ('contact_frac', 'pen_frac', 'signed_p01'):
         s[f'pred_{k}_median'] = df[f'pred_{k}'].median()
