@@ -65,3 +65,26 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 ## E012 및 유휴 시 복구
 
 E012/support1에서 study_supported는 pilot 400건의 기준을 통과해야 별도 train 세 구간을 순차 진행한다. progress.json의 completed는 탐색을 포함한 합계이며 마지막 summary는 별도 1200건만 포함한다. 분석용 결과와 전체 원본·모델은 분리한다. Host 점검기와 recall.sh는 한국시간 10분 구간별로 중복 호출을 방지한다. 유휴 복구 규칙과 제한은 tasks/T-017/REPORTS.md의 13:48 기록을 확인한다.
+
+## E014~018의 저장 구간과 검산
+
+75번 프로젝트 루트에서 E001의 Python을 쓰며 BLAS, OMP, MKL 스레드를 각 1개로 제한한다. 새 작업 전에는 Host의 `refine/runs/T-017/host/STOP`과 양쪽 T-017의 STOP, 종료 시각, 실제 PID·잠금과 진행 기록을 확인한다. 아래 명령은 읽기 전용 검산이다. Python 최적화 옵션으로 assert를 끄지 않는다. 각 인수는 해당 단계의 done.json을 확인한 뒤 사용한다.
+
+| 경로 | 검산 모듈과 인수 | 해석 |
+|---|---|---|
+| E014/anchor1 | `check_polar_t017 screen fresh` | screen 1200건과 fresh1~3 각 400건을 구별한다. 최상위 summary는 fresh 1200건이다. |
+| E014/quality2, quality3 | `check_strata_t017` 또는 `check_strata_t017 fresh` | 기본은 E016·017의 탐색군 포함, fresh는 E014의 별도 표본이다. 후자는 quality3 종료 후에만 가능하다. |
+| E015/recapture1 | `check_updates_t017 screen` | 반복, 잔여 구간이 실제 완료됐다면 각각 repeat, holdout을 추가한다. |
+| E016/screen1 | `check_updates_t017 screen1` | 종료 0과 확장 기준 통과를 구별한다. |
+| E017/dense1 | `check_dense_t017 screen fresh1 fresh2 replication` | replication은 별도 800건 합산이다. |
+| E018/tangent1 | `check_tangent_t017 pilot` | pilot 400을 통과한 뒤 실제 완료된 repeat 800에만 repeat 인수를 쓴다. |
+
+모듈은 `"$P" -B -m refine.clinical.<모듈> [인수]` 형식이다. Host에만 있는 검산기는 75번 프로젝트에서 모듈 컨텍스트를 보존해 읽기 전용으로 실행한다. 새 검산기 check_polar_t017은 미세한 비직교성이 있는 회전에 대해 중점 행렬을 Newton 반복으로 독립 검증한다. 원래 각도 검산의 실패와 대조 결과는 T-017 RESULTS의 16:13 기록에 있다.
+
+E015/queue1과 queue2는 2026-12-21에 한해 고정한 PID와 파일 해시에 묶인 일회용 대기열이다. 다른 실행에서 재사용하지 않는다. 각 supervisor.pid, queue.lock, worker.log, manifest.json, exit를 대조한다. 연결이 끊기거나 Host STOP 확인에 실패하면 배정되지 않은 작업은 시작할 수 없다. 후속 작업의 상태는 해당 경로의 pid, worker.lock, worker.log, progress.json, done.json, exit로 판정한다. 원 검산기 문제만 확인된 경우에도 E014의 전체 완료·코드 해시와 새 검산을 통과해야 한다. 어떤 중단에서도 기존 경로를 덮어쓰지 않는다.
+
+E015 screen·repeat와 E017 별도 800건의 사후 품질군 비교는 Host의 check_paired_gap_t017.py를 75번에서 읽기 전용으로 사용한다. 인수는 각각 recapture-screen, recapture-repeat, dense다. screen은 quality2가 필요하며 나머지는 quality3까지 완료해야 한다. 선행 단계가 기각된 경우에는 만들어지지 않은 단계를 지정하지 않는다. 출력 순서는 교란, 구간, 건수, 평균·중앙·5 mm 초과, 초기와 기존 대비 각각 악화·1 mm 이상 악화·접촉 소실 증가·감소다. 이 결과를 다음 단계 시작 기준에 연결하지 않는다.
+
+E019/strong1은 E018 pilot의 저장 후보에서 추가 선별을 검산하고 repeat에서 새 탐색을 수행한다. `check_strong_t017 pilot`과 `check_strong_t017 repeat`은 완료한 단계만 지정한다. E019/queue1은 strong1의 두 구간과 E014 독립 검산이 모두 통과해야 별도 train 1200건을 E019/fresh1에 배정한다. 큐가 정상 종료해도 실제 배정 여부는 별도로 확인한다. 해당 구간과 E014·017의 평균 차이 신뢰구간 검산에는 `paired_summary_t017 E019/fresh1`, `paired_summary_t017 E014/anchor1`, `paired_summary_t017 E017/dense1`을 쓴다. 전체 완료 전 검산을 금한다.
+
+E020/bounded1은 E015 종료 후 후보 이동량을 제한한 새 실험이다. `check_bounded_t017 screen`, `check_bounded_t017 repeat`, `check_bounded_t017 holdout`으로 완료 표식이 있는 단계만 검산한다. quality3가 미완료이면 repeat의 사후 품질군 집계는 다음 검산으로 미룬다. holdout에는 quality3의 분류를 적용하지 않는다.
