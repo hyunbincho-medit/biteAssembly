@@ -26,3 +26,19 @@
 - MPS E007(val 428×2) 종료 2026-12-22 08:12:27. full 중앙값 1.359 mm(>5 mm 19, 뒤집힘 0, NaN 0), cut 1.232 mm(>5 mm 10, 뒤집힘 0, NaN 0). 세트당 계산 9.9/11.1 s다. 실제 소요(17.8시간)가 긴 것은 Mac이 밤새 시스템 잠자기와 DarkWake를 반복했기 때문이다(pmset 로그, "Dark Wake Thermal Emergency" 포함). 결과 값에는 영향이 없다고 본다(세트별 독립 계산, NaN 0).
 - E008 대기 작업이 08:12:41에 CPU E007(PID 27607, full 약 325/428)을 SIGSTOP으로 멈추고 08:12:46에 측정을 시작했다(전원 AC). 측정과 CPU 평가 중 잠자기를 막으려고 `caffeinate -i -s -w <PID>`를 각각 걸었다(프로세스 종료 시 자동 해제, 시스템 설정 변경 없음). 08:12 이전 측정값은 없으므로 E008 시간은 잠자기 영향을 받지 않는다.
 - 남은 위험: 덮개를 닫은 상태 등에서 발열로 잠자기가 강제될 수 있다(Thermal Emergency). 측정 중에는 덮개를 열고 전원을 연결해 두는 것이 좋다.
+- 상태 `IN_PROGRESS` · 2026-12-22 10:50 KST · E008 2.9.0 측정 완료, LibTorch 2.15.0 검증 진행, CPU E007 진행
+- E008(C++ LibTorch 2.9.0): MPS·CPU 모두 100회 연속 성공했고 결과는 반복마다 비트 단위로 같다. K=1 p50은 MPS 10.76 s, CPU 21.70 s(2.0배)다. 2.9.0 MPS는 2.8.0(6.6 s)보다 1.7배 느리다. 원인은 MPS SDPA다(2.9.0에서 2배 느림, `.pt`와 무관). attention 직접 계산 `.pt`(`garf_ts_mac_t290_explicit.pt`, 출력 max|ΔT| 0)로 8.77 s, MPS 메모리 2.9 GB가 됐다. 단계 수 축소(10단계)는 full RMSE 중앙값 +0.36 mm로 제외했다. fp16은 이득 7~8%에 그쳤다. 상세 [RESULTS](RESULTS.md#t-019-e008).
+- 사용자 지시(대화): 배포는 LibTorch 2.9.0을 유지하므로 attention을 최적화한다. torch 2.9.0 설치·프로파일 비교와 MPS 속도 개선 조사를 승인했다. 2.9.0 실험 후 LibTorch 2.15.0 적용 검증을 요청했다. Python 3.11 venv(`~/envs/garf_t280_py311`, `garf_t290_py311`, `garf_t2150_py311`)에 공개 PyPI 패키지만 설치했고 기존 환경은 바꾸지 않았다. 외부 전송은 없다.
+- LibTorch 2.15.0(`libtorch-macos-arm64-2.15.0.zip` SHA-256 `9fb883c4…`, build-hash `d0f2af8b`)은 libomp를 `@loader_path`로 참조한다. 2.9.0의 Homebrew 절대 경로 문제가 없어 수정 없이 빌드·실행된다.
+- 사용자 진행: 커밋 `18254c9`(E001~E006)를 사용자가 원격과 병합(`a4a3a7b`)하고 push했다.
+- 총괄 확인 필요: 배포 LibTorch 2.9.0의 MPS SDPA 저하(1.7배)와 직접 계산 `.pt` 채택 여부, 2.15.0 전환 검토, libomp 패키징, D-028 원격 범위 갱신.
+- 2026-12-22 11:15 KST · LibTorch 2.15.0 검증 완료(사용자 요청). 기존 `garf_ts_mac.pt`를 수정 없이 실행한다. libomp 문제가 없다. C++ MPS K=1 p50은 5.23 s(2.9.0 10.79 s), 메모리 1.3 GB다. 출력 차이는 최대 2.0e-5°, val 16세트 RMSE는 4자리까지 같다. attention fp16 `.pt`(`garf_ts_mac_t2150_sdpa16.pt`)는 4.30 s, 최대 Δ 0.0046°다. 배포 선택지 ①~③은 [RESULTS](RESULTS.md#libtorch-2150-적용-검증-2026-12-22-10461103-kst--verified-샘플-1세트val-16세트fullcut) 참조. 버전 전환은 Windows 재검증이 필요한 총괄·배포 결정 사항이다. 남은 일: CPU E007 완료 후 MPS↔CPU 비교, 선택된 `.pt`의 val 428 검증, E009 README. 필요 승인: 커밋.
+- 2026-12-22 12:10 KST · LibTorch 2.14.0 검증 완료(사용자 요청: 배포 Xcode 최대 지원 버전 2.14.0).
+  - 기존 `garf_ts_mac.pt`가 수정 없이 실행된다. libomp 문제는 없다.
+  - C++ MPS K=1 p50은 5.21 s, 메모리 1.3 GB로 2.15.0과 같다. attention fp16 `.pt`(`garf_ts_mac_t2140_sdpa16.pt`, torch 2.14.0으로 내보냄)는 4.43 s다.
+  - 출력 차이는 최대 1e-5°다(fp16 0.005°). val 16세트 RMSE는 4자리까지 같다.
+  - 빌드에는 C++20과 macOS 14.0 이상이 필요하다. 이를 위해 `CMakeLists.txt`가 LibTorch 버전에 따라 C++ 표준을 고르도록 고쳤다.
+  - CPU E007은 full 428 완료(MPS와 같은 중앙값 1.359 mm), cut 진행 중이다.
+  - 남은 일: 사용자 선택에 따른 `.pt`의 val 428 검증, CPU E007 완료 후 비교, E009 README.
+  - 필요 승인: 커밋.
+  - 총괄 확인 필요: 배포 LibTorch 2.14.0 전환과 Windows 재검증.

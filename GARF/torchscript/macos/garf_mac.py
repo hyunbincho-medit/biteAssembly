@@ -11,14 +11,15 @@ MPS는 float64 텐서를 만들 수 없기 때문이다.
 """
 import os
 import sys
-from typing import Tuple
+from typing import List, Tuple
 
 import torch
+import torch.nn.functional as F
 from torch import Tensor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from garf_ts import GarfBite, quaternion_to_matrix  # noqa: E402
+from garf_ts import EncoderLayer, GarfBite, quaternion_to_matrix  # noqa: E402
 from weights import load_ckpt  # noqa: E402
 
 
@@ -70,3 +71,59 @@ def load_mac(path, half_attention=True):
     model = GarfBiteMac(half_attention=half_attention)
     model.load_state_dict(base.state_dict(), strict=True)
     return model.eval(), rep
+
+
+class EncoderLayerMac(EncoderLayer):
+    """Denoiser 층의 MPS attention 계산 방식 선택 (T-019 E008 속도 조사).
+
+    MPS에서만 바뀌고 CPU·CUDA는 T-018 `EncoderLayer`와 같은 SDPA 경로다.
+      attn_explicit: softmax(QKᵀ/√d)V를 직접 계산 (torch 2.9.0 MPS SDPA가 2.8.0보다 2배 느린 문제 회피)
+      attn_chunk   : >0이면 query를 이 개수 단위로 나눠 계산 (attention 행렬 메모리 감소)
+      attn_half_mps: MPS에서 q·k·v를 fp16으로 계산 (CUDA의 half_attention과 같은 정책)
+    """
+    def __init__(self, dim: int, heads: int, half_attention: bool, attn_explicit: bool = False,
+                 attn_chunk: int = 0, attn_half_mps: bool = False):
+        super().__init__(dim, heads, half_attention)
+        self.attn_explicit = attn_explicit
+        self.attn_chunk = attn_chunk
+        self.attn_half_mps = attn_half_mps
+
+    def _attn1(self, q: Tensor, k: Tensor, v: Tensor) -> Tensor:
+        if self.attn_explicit:
+            return torch.softmax(torch.matmul(q, k.transpose(-1, -2)) * (float(q.shape[-1]) ** -0.5), -1) @ v
+        return F.scaled_dot_product_attention(q, k, v)
+
+    def _attn(self, q: Tensor, k: Tensor, v: Tensor) -> Tensor:
+        if q.device.type != 'mps':
+            return F.scaled_dot_product_attention(q, k, v)
+        if self.attn_half_mps:
+            q, k, v = q.half(), k.half(), v.half()
+        n = q.shape[-2]
+        c = self.attn_chunk
+        if c <= 0 or n <= c:
+            return self._attn1(q, k, v)
+        outs: List[Tensor] = []
+        for i in range(0, n, c):
+            outs.append(self._attn1(q[:, :, i:i + c], k, v))
+        return torch.cat(outs, 2)
+
+    def forward(self, h: Tensor, mod: List[Tensor], n_lower: int) -> Tensor:
+        B, N = h.shape[0], h.shape[1]
+        q, k, v = self._qkv(self.self_qkv(self.norm1(h, mod[0], mod[1])))
+        o = torch.cat([self._attn(q[:, :, :n_lower], k[:, :, :n_lower], v[:, :, :n_lower]),
+                       self._attn(q[:, :, n_lower:], k[:, :, n_lower:], v[:, :, n_lower:])], 2)
+        h = h + self.self_out(o.to(h.dtype).transpose(1, 2).reshape(B, N, self.dim))
+        q, k, v = self._qkv(self.global_qkv(self.norm2(h, mod[2], mod[3])))
+        o = self._attn(q, k, v)
+        h = h + self.global_out(o.to(h.dtype).transpose(1, 2).reshape(B, N, self.dim))
+        return h + self.ff_out(self.ff_geglu(self.norm3(h)))
+
+
+def set_mps_attention(model, explicit=False, chunk=0, half_mps=False):
+    """GarfBiteMac의 Denoiser 층을 EncoderLayerMac으로 바꾼다(가중치 그대로). 인코더 attention은 바꾸지 않는다."""
+    layers = model.denoiser.layers
+    for i, old in enumerate(layers):
+        new = EncoderLayerMac(old.dim, old.heads, old.half_attention, explicit, chunk, half_mps)
+        new.load_state_dict(old.state_dict(), strict=True)
+        layers[i] = new.to(next(old.parameters()).device).eval()
+    return model
