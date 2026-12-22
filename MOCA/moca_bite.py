@@ -57,6 +57,7 @@ ANCHOR = 'none'            # 'none' = 원본 anchor-free | 'lower' = 하악 고�
 CANON = 'none'             # 'none' = 부품 입력을 무작위 회전 | 'normal' = 턱마다 자기 평균 법선을 하악 +y·상악 -y로 맞추고
                            #   y축 둘레만 무작위 회전 (정답 미사용; 정답 교합에서 평균 법선이 상대 턱을 향하는 비율 99.6% 이상)
 JAW_SIGN = (1.0, -1.0)     # 하악 평균 법선 → +y, 상악 → -y
+ENCODER_GRAD_CKPT = False  # 인코더 학습 시 기울기 체크포인트 (train_bite --encoder_grad_ckpt)
 
 
 # ----------------------------------------------------------------------------- 공통 계산
@@ -343,14 +344,15 @@ def make_ptv3_extractor(rpf_ckpt=RPF_CKPT, trainable=False):
             self.grid_size = grid_size
 
         def set_backbone_trainable(self, flag):
+            # 학습할 때도 평가 모드(drop path 끔·정규화 통계 고정)를 유지하고 기울기만 켭니다 (GARF --encoder_lr_ratio와 같음, E027)
             flag = bool(flag) and self.trainable
-            self.backbone.train(flag)
+            self.backbone.eval()
             for prm in self.backbone.parameters():
                 prm.requires_grad = flag
 
         def forward(self, data_dict):
-            if not self.trainable and self.backbone.training:
-                self.backbone.eval()                     # 고정 인코더: drop path·정규화 통계를 항상 평가 모드로
+            if self.backbone.training:
+                self.backbone.eval()                     # 고정·학습 모두: drop path·정규화 통계를 항상 평가 모드로
             sp = data_dict['surface_points']
             dev = data_dict['pointclouds'].device
             sp = sp.to(dev).float()
@@ -367,13 +369,23 @@ def make_ptv3_extractor(rpf_ckpt=RPF_CKPT, trainable=False):
             offset = torch.cumsum(spp[valid], dim=0)
             obj_offset = torch.arange(1, B + 1, device=dev) * S
             grad = self.trainable and self.training and torch.is_grad_enabled()
-            with torch.set_grad_enabled(grad), torch.autocast('cuda', dtype=torch.float16):
+
+            def run_backbone(coord, nrm):
                 _, point = self.backbone({
                     'coord': coord, 'offset': offset, 'offset_level1': offset, 'offset_level0': obj_offset,
                     'feat': torch.cat([coord, nrm], dim=-1),
                     'grid_size': torch.tensor(self.grid_size, device=dev),
                 })
-            feats = point['feat'].float().view(B, S, -1)
+                return point['feat']
+
+            with torch.set_grad_enabled(grad), torch.autocast('cuda', dtype=torch.float16):
+                if grad and ENCODER_GRAD_CKPT:
+                    # 인코더 전체를 한 번에 재계산 (활성값을 역전파 때 다시 만듦, GPU 메모리 절약)
+                    from torch.utils.checkpoint import checkpoint
+                    feat = checkpoint(run_backbone, coord, nrm, use_reentrant=False)
+                else:
+                    feat = run_backbone(coord, nrm)
+            feats = feat.float().view(B, S, -1)
             cu = data_dict['cu_seqlens'].tolist()
             tsi = data_dict['token_surface_indices'].to(dev).long()
             out = torch.cat([feats[b, tsi[cu[b]:cu[b + 1]]] for b in range(B)], dim=0)
@@ -468,13 +480,15 @@ def pairs_to_batch(pairs, areas, scale_mm, device='cuda', seed=0, rand_rot=False
 GROUP_THRESHOLD = 0.7      # 원본 eval/benchmark.py: 같은 물체 확률의 평균 연결 군집을 자르는 값
 
 
-def predict_pairs(model, pairs, areas, scale_mm, n_samples=1, steps=None, seed=0, return_extra=False, tta=False):
+def predict_pairs(model, pairs, areas, scale_mm, n_samples=1, steps=None, seed=0, return_extra=False, tta=False,
+                  osi='none'):
     """쌍 목록 → [n_samples][B] 예측 변환(4x4, 상악 입력 → 하악 입력, bitedata 입력 단위).
 
     자세는 원본 평가의 R_raw, t_raw처럼 부품별 Procrustes 결과를 정렬 없이 씁니다.
     return_extra=True이면 첫 답의 마지막 샘플링 단계에서 읽은 같은 물체 확률(원본 그룹 판정과 같은 위치)도 돌려줍니다.
     두 조각이면 확률 < 0.7일 때 서로 다른 물체로 분리된 것입니다(그래도 자세는 평가 분모에 남김).
     tta=True이면 k>=1번째 답은 턱마다 무작위 회전한 입력과 다른 토큰 FPS 시작점(seed+k)으로 만듭니다. k=0은 기본과 같습니다.
+    osi: 'none'(원본 샘플러) | 'restart' | 'renoise{t}' — sample_osi 참고 (E024, 정답 미사용).
     """
     import torch
     from moca.procrustes import fit_transformations
@@ -496,7 +510,7 @@ def predict_pairs(model, pairs, areas, scale_mm, n_samples=1, steps=None, seed=0
             for k in range(n_samples):
                 if tta and k > 0:
                     batch, As = pairs_to_batch(pairs, areas, scale_mm, seed=seed + k, rand_rot=True)
-                pred = model._sample_all_parts_rectified_flow(batch)
+                pred = (model._sample_all_parts_rectified_flow(batch) if osi == 'none' else sample_osi(model, batch, osi))
                 if return_extra and k == 0:
                     with torch.inference_mode():
                         lg = model._predict_structural_heads(
@@ -520,3 +534,147 @@ def make_predict_batch(model, areas, scale_mm, steps=None):
     def predict_batch(pairs):
         return predict_pairs(model, pairs, areas, scale_mm, 1, steps=steps)[0]
     return predict_batch
+
+
+# ----------------------------------------------------------------------------- 한 단계 초기화 (E024, GARF one-step init 참고)
+
+def sample_osi(model, data_dict, osi):
+    """원본 _sample_all_parts_rectified_flow와 같은 입력·흐름 호출로, 시작점만 한 단계 추정으로 바꿉니다 (정답 미사용).
+
+    먼저 사전분포 잡음 x1에서 한 단계(dt=1)로 조립 추정 x0_hat = x1 - v(x1, t=1)을 만듭니다.
+    - 'restart': GARF one_step_init과 같은 방식. x0_hat을 t=1의 상태로 놓고 원래 단계 수로 처음부터 다시 생성합니다.
+    - 'renoise{t}' (예: renoise0.5): x_t = t·새 잡음 + (1-t)·x0_hat로 섞고 t에서 0까지 원래 단계 수로 생성합니다.
+    잡음 크기는 model.prior_std(추론 잡음 배율 반영)를 그대로 씁니다. 반환은 원본과 같은 (토큰 수, 3) 조립 위치입니다.
+    """
+    import torch
+    with torch.inference_mode():
+        data_dict = model._ensure_online_features(data_dict)
+        x_0 = data_dict['pointclouds_gt']
+        cond = data_dict['pointclouds']
+        cond_normals = data_dict['pointclouds_normals']
+        local_features = data_dict.get('features', None)
+        points_per_part = data_dict['points_per_part']
+        cu_seqlens_batch = data_dict['cu_seqlens'].to(x_0.device, dtype=torch.int32)
+        cu_seqlens_parts, max_seqlen_part, max_seqlen_batch = model._packed_all_parts_metadata(points_per_part, cu_seqlens_batch)
+        sample_lengths = (cu_seqlens_batch[1:] - cu_seqlens_batch[:-1]).to(dtype=torch.long)
+        point_scales = data_dict.get('point_scales', None)
+        if point_scales is not None:
+            scales_all = point_scales.to(device=x_0.device, dtype=x_0.dtype)
+        else:
+            scales = data_dict['scales'].view(-1).to(device=x_0.device, dtype=x_0.dtype)
+            scales_all = torch.repeat_interleave(scales, sample_lengths)
+        part_areas = data_dict.get('surface_area_per_part', None)
+        part_extents_all = None
+        if part_areas is not None:
+            ppp = points_per_part.to(device=x_0.device, dtype=torch.long)
+            valid = ppp > 0
+            part_extents_all = torch.repeat_interleave(
+                torch.sqrt(part_areas.to(device=x_0.device, dtype=x_0.dtype)[valid].clamp_min(0.0)), ppp[valid])
+        anchor_indices = data_dict.get('anchor_indices', None)
+        if anchor_indices is not None:
+            anchor_indices = anchor_indices.to(device=x_0.device, dtype=torch.bool)
+        fix_anchor = (not model.anchor_free) and anchor_indices is not None
+        anchor_flags = None if model.unified_training['hide_anchor_flags'] else anchor_indices
+        role_ids = torch.ones((x_0.shape[0],), device=x_0.device, dtype=torch.long)
+        q_mask = torch.ones((x_0.shape[0],), device=x_0.device, dtype=torch.bool)
+        flow = model._flow_model_for_sampling()
+
+        def run(x, t0, n):
+            dt = t0 / n
+            for step in range(n):
+                t_val = t0 - step * dt
+                ts = torch.full((x_0.shape[0],), t_val, device=x_0.device, dtype=x_0.dtype)
+                pred = flow(x_all=x, timesteps_all=ts, cond_coord_all=cond, cond_normals_all=cond_normals,
+                            local_features_all=local_features, scales_all=scales_all, role_ids=role_ids,
+                            cu_seqlens_parts=cu_seqlens_parts, cu_seqlens_batch=cu_seqlens_batch, q_mask=q_mask,
+                            max_seqlen_part=max_seqlen_part, max_seqlen_batch=max_seqlen_batch,
+                            anchor_indices_all=anchor_flags, part_extents_all=part_extents_all)
+                x = x - dt * model._velocity_for_sampling(pred)
+                if fix_anchor:
+                    x[anchor_indices] = x_0[anchor_indices]
+            return x
+
+        x1 = model._sample_prior_like(x_0)
+        if fix_anchor:
+            x1[anchor_indices] = x_0[anchor_indices]
+        x0_hat = run(x1, 1.0, 1)
+        n = int(model.inference_sampling_steps)
+        if osi == 'restart':
+            return run(x0_hat, 1.0, n)
+        if osi.startswith('renoise'):
+            t0 = float(osi[len('renoise'):])
+            if not 0.0 < t0 <= 1.0:
+                raise ValueError(f'renoise t는 (0, 1]: {osi}')
+            x = t0 * model._sample_prior_like(x_0) + (1.0 - t0) * x0_hat
+            if fix_anchor:
+                x[anchor_indices] = x_0[anchor_indices]
+            return run(x, t0, n)
+        raise ValueError(f'osi는 none | restart | renoise{{t}}: {osi}')
+
+
+# ----------------------------------------------------------------------------- 맞물림 거리 손실 (E026)
+
+def contact_distance_term(output_dict, data_dict, band_mm=3.0, knn=4):
+    """정답 교합에서 서로 가까운 상악·하악 토큰 쌍의 거리를, 모델이 함의하는 조립 추정 x0_hat에서도 지키게 하는 항.
+
+    x0_hat = x_t - t·v_pred (원본 _yaw_forgiving_targets와 같은 정의). 쌍 = 상악 토큰마다 정답 좌표에서 가장 가까운
+    하악 토큰 knn개 중 거리 < band_mm인 것. 거리만 보므로 강체 변환(용서된 yaw 포함)에 영향받지 않습니다.
+    세트마다 오차(mm)² 평균에 (1 - t)를 곱하고(잡음이 큰 단계는 약하게), 쌍이 있는 세트끼리 평균합니다.
+    반환: (항, 쌍이 있는 세트 비율, 가중 전 오차 RMS mm)
+    """
+    import torch
+    v = output_dict['v_pred'].float()
+    xt = output_dict['x_t'].float()
+    x0 = output_dict['x_0'].float()
+    if v.shape[0] != xt.shape[0]:
+        raise RuntimeError('맞물림 거리 손실은 모든 토큰이 질의인 all_parts 학습에서만 씁니다')
+    t_all = data_dict['unified_timesteps_all'].to(v.device).float().view(-1, 1)
+    x0_hat = xt - t_all * v
+    cu = data_dict['unified_cu_seqlens_parts'].tolist()
+    s_mm = data_dict['unified_scales'].to(v.device).float() * 1000.0
+    t_b = data_dict['unified_query_timesteps'].to(v.device).float().view(-1)
+    n_b = len(s_mm)
+    if len(cu) - 1 != 2 * n_b:
+        raise RuntimeError(f'세트마다 두 조각이어야 합니다: 조각 {len(cu) - 1}, 세트 {n_b}')
+    terms, sq_all = [], []
+    for b in range(n_b):
+        lo = slice(cu[2 * b], cu[2 * b + 1])
+        up = slice(cu[2 * b + 1], cu[2 * b + 2])
+        with torch.no_grad():
+            d, idx = torch.cdist(x0[up], x0[lo]).topk(min(knn, cu[2 * b + 1] - cu[2 * b]), dim=1, largest=False)
+            m = d * s_mm[b] < band_mm
+        if not bool(m.any()):
+            continue
+        ui = torch.arange(d.shape[0], device=v.device).view(-1, 1).expand_as(d)[m]
+        dp = (x0_hat[up][ui] - x0_hat[lo][idx[m]]).norm(dim=1)
+        sq = ((dp - d[m]) * s_mm[b]) ** 2
+        terms.append(sq.mean() * (1.0 - t_b[b]))
+        sq_all.append(sq.detach().mean())
+    if not terms:
+        z = v.sum() * 0.0
+        return z, 0.0, float('nan')
+    return torch.stack(terms).mean(), len(terms) / n_b, float(torch.stack(sq_all).mean().sqrt())
+
+
+def install_contact_loss(model, weight, band_mm=3.0, knn=4):
+    """학습 손실에 weight × 맞물림 거리 항을 더합니다(원본 training_step과 같은 순서, 원본 파일은 그대로)."""
+    import torch
+    from moca.utils.logging import log_metrics_on_step
+
+    def training_step(data_dict, batch_idx, dataloader_idx=0):
+        output_dict = model.forward(data_dict)
+        loss_dict = model.loss(output_dict)
+        term, frac, rms = contact_distance_term(output_dict, data_dict, band_mm, knn)
+        loss_dict['loss_contact_dist'] = term.detach()
+        loss_dict['contact_pair_frac'] = torch.tensor(frac, device=term.device)
+        if rms == rms:
+            loss_dict['contact_dist_rms_mm'] = torch.tensor(rms, device=term.device)
+        loss = loss_dict['loss'] + weight * term
+        loss_dict['loss'] = loss
+        if not torch.isfinite(loss):
+            return loss * 0.0
+        log_metrics_on_step(model, loss_dict, prefix='train')
+        return loss
+
+    model.training_step = training_step
+    return model

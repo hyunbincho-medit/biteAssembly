@@ -43,6 +43,7 @@ def main():
     ap.add_argument('--save_samples', action='store_true',
                     help='K개 답을 refine/apply_garf.py 형식(names, Ts, D, err)으로 runs/refine_src/에 저장 (cut은 이름 끝에 _cut)')
     ap.add_argument('--tta', default='none', help='none | rot (k>=1번째 답을 턱별 무작위 회전 입력과 다른 토큰으로, 정답 미사용)')
+    ap.add_argument('--osi', default='none', help='none | restart | renoise{t} (한 단계 초기화, 정답 미사용, E024)')
     ap.add_argument('--consensus', default='first', help='first(첫 답) | medoid(K개 답 중 다른 답들과 가장 가까운 답, 정답 미사용)')
     a = ap.parse_args()
 
@@ -77,7 +78,7 @@ def main():
     out_dir = os.path.join(a.runs_dir, 'eval')
     os.makedirs(out_dir, exist_ok=True)
     steps_list = [int(s) for s in a.steps.split(',')]
-    summary = {'exp_name': a.exp_name, 'ckpt': ck, 'init_info': info, 'options': opt, 'consensus': a.consensus, 'prior_temp': a.prior_temp, 'tta': a.tta,
+    summary = {'exp_name': a.exp_name, 'ckpt': ck, 'init_info': info, 'options': opt, 'consensus': a.consensus, 'prior_temp': a.prior_temp, 'tta': a.tta, 'osi': a.osi,
                'subset': a.subset, 'n_surf': mb.N_SURF, 'n_samples': a.n_samples, 'seed': a.seed, 'input': inp, 'steps': steps_list,
                'gpu': torch.cuda.get_device_name(0)}
     sc = inp['scale_mm']
@@ -89,7 +90,7 @@ def main():
 
             def predict_batch(pairs):
                 Ts, ex = mb.predict_pairs(model, pairs, areas, sc, a.n_samples, steps=steps, return_extra=True,
-                                          tta=(a.tta == 'rot'))
+                                          tta=(a.tta == 'rot'), osi=a.osi)
                 for p, e in zip(pairs, ex):
                     extra.setdefault(p['set'], {}).update(e)
                 if a.n_samples > 1:

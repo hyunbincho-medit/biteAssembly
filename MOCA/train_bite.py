@@ -76,6 +76,12 @@ def main():
     ap.add_argument('--runs_dir', default=mb.RUNS_DIR)
     ap.add_argument('--repeat', type=int, default=1, help='작은 train 부분집합을 epoch 안에서 반복 (과적합 검사)')
     ap.add_argument('--clean_v1', action='store_true', help='T-020 정제 train 사용, val/test 유지')
+    ap.add_argument('--contact_w', type=float, default=0.0, help='맞물림 거리 손실 가중 (0 = 끔, E026)')
+    ap.add_argument('--contact_band', type=float, default=3.0, help='맞물림 쌍: 정답 거리 < 이 값(mm)')
+    ap.add_argument('--contact_knn', type=int, default=4, help='맞물림 쌍: 상악 토큰마다 가까운 하악 토큰 수')
+    ap.add_argument('--encoder_lr_ratio', type=float, default=0.1, help='--encoder_trainable일 때 인코더 학습률 배율 (GARF와 같음)')
+    ap.add_argument('--encoder_grad_ckpt', action='store_true', help='인코더 학습 시 기울기 체크포인트 (메모리 절약)')
+    ap.add_argument('--accum', type=int, default=1, help='기울기 누적 배치 수 (배치를 줄일 때 실효 배치 유지)')
     a = ap.parse_args()
     from bitedata.quality import training_split
     train_split = training_split(a)
@@ -105,7 +111,19 @@ def main():
     model, cfg, info = mb.build_model('scratch' if resume else a.init, zero_local=not a.no_zero_local,
                                       rpf_ckpt=a.encoder_ckpt or None, encoder_trainable=a.encoder_trainable,
                                       same_object_weight=a.same_object_weight)
-    model.optimizer = partial(torch.optim.AdamW, lr=a.lr, betas=(0.95, 0.999), weight_decay=a.weight_decay, eps=1e-8)
+    mb.ENCODER_GRAD_CKPT = bool(a.encoder_grad_ckpt)
+    if a.contact_w > 0:
+        mb.install_contact_loss(model, a.contact_w, a.contact_band, a.contact_knn)
+    adamw = partial(torch.optim.AdamW, lr=a.lr, betas=(0.95, 0.999), weight_decay=a.weight_decay, eps=1e-8)
+    if a.encoder_trainable:
+        def make_opt(params):          # 인코더만 학습률 × encoder_lr_ratio (LambdaLR은 묶음별 비율을 유지)
+            enc = [p for n, p in model.named_parameters() if n.startswith('feature_extractor.')]
+            ids = {id(p) for p in enc}
+            rest = [p for p in model.parameters() if id(p) not in ids]
+            return adamw([{'params': rest}, {'params': enc, 'lr': a.lr * a.encoder_lr_ratio}])
+        model.optimizer = make_opt
+    else:
+        model.optimizer = adamw
     if a.sched == 'cosine':
         def lr_lambda(ep):
             if ep < a.warmup_epochs:
@@ -204,7 +222,7 @@ def main():
 
     loggers = [CSVLogger(log_dir, name='', version=''), TensorBoardLogger(log_dir, name='', version='')]
     trainer = L.Trainer(accelerator='gpu', devices=1, precision='16-mixed', max_epochs=a.epochs,
-                        gradient_clip_val=0.5, logger=loggers, callbacks=[BiteCallback()],
+                        gradient_clip_val=0.5, logger=loggers, callbacks=[BiteCallback()], accumulate_grad_batches=a.accum,
                         enable_checkpointing=False, limit_val_batches=0, num_sanity_val_steps=0,
                         log_every_n_steps=10, enable_progress_bar=False, deterministic=False)
     dm = DM()
