@@ -129,7 +129,7 @@ PC / GPU / 환경 / 시작·종료 KST / checkpoint 경로·해시
 - **문서·해시**: `GARF/torchscript/README.md`에 파일, 입출력 규약, 원본과 다른 점, 검증 표, 재현 명령, Windows 빌드·실행·코드 예시, 속도 표, GPL-3.0 주의를 정리했다. 최종 파일은 `garf_ts.pt` 225,219,859 B, SHA-256 `39d289cfb332b109b2f039c6124cb6ac1cfc45724bc706044d7a1990231ced07`이다. E004 일부, E005 최종 재확인, E006, E007 모두 이 파일로 했다. 근거: `GARF/runs/torchscript/t015_e006/bench_wsl_cuda.json`, `bench_wsl_cpu.json`, `bench_win_cpp_cuda.txt`.
 - **한계**: 샘플 1세트, 단일 장비다. Windows C++ CPU 시간(K=2 68 s)은 E006 평가와 동시에 잰 값이라 참고용이다. C++ 메모리는 따로 재지 않았다. C++ 여러 세트 반복은 하지 않았고, C++ = Python TS(같은 장치 차이 0)와 Python TS의 val 428세트 결과로 갈음했다.
 
-### 합성 입력 대조 (2026-12-21 14:40~15:05 KST · Verified, 보완: 다른 장비와 수치 비교용)
+### 합성 입력 대조 (2026-12-21 14:15~14:30 KST · Verified, 보완: 다른 장비와 수치 비교용)
 
 - **목적**: 실제 스캔 `sample/`은 환자 유래 자료라 Git으로 공유할 수 없다. 대신 같은 입력을 어느 장비에서나 만들 수 있는 합성 입력 생성기를 둔다(T-019 등 다른 장비 대조용).
 - **구현**: `GARF/torchscript/make_synth_sample.py`(numpy만 필요). U자 아치 띠 높이장 표면과 유리함수 둔덕을 쓴다. 상악은 뒤집은 뒤 임의 강체 변환을 한다. 2,500+2,500점, K=2 시작 자세. 사칙연산·sqrt·PCG64 균등 난수만 쓰고 점은 1/1024 mm 격자로 반올림한다. 파일별 SHA-256을 `sample.json`에 기록한다.
