@@ -9,11 +9,14 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 from core.evaluation import Geometry
+from core.pipeline import sample_pair
 from core.random_transform import Settings
 from core.session import PoseState
+from inference.garf_ts import Prediction
 from mesh_io import load
 from mesh_io.exporter import export_files
 from tests.test_ui import pair
+from visualization.geometry import distance
 
 CENTERS = np.array([[31.0, -25.0, 19.0], [-4.0, 22.0, 85.0]])
 
@@ -22,9 +25,26 @@ def transform(matrix, points):
     return points @ matrix[:3, :3].T + matrix[:3, 3]
 
 
+def test_default_moves_maxilla_only():
+    config = Settings()
+    assert config.upper and not config.lower and not config.joint
+    a, b = config.matrices(5, *CENTERS)
+    assert not np.allclose(a, np.eye(4))
+    np.testing.assert_array_equal(b, np.eye(4))
+    base = PoseState().mark_reference()
+    moved = base.randomize(config, 5, CENTERS)
+    np.testing.assert_array_equal(moved.lower, base.lower)
+    # Same seed, same upper stream as the two-jaw setting (independent streams).
+    both = replace(config, lower=True).matrices(5, *CENTERS)
+    np.testing.assert_array_equal(both[0], a)
+    lower_only = Settings(upper=False, lower=True).matrices(5, *CENTERS)
+    np.testing.assert_array_equal(lower_only[0], np.eye(4))
+    np.testing.assert_array_equal(lower_only[1], both[1])
+
+
 @pytest.mark.parametrize("mode", ["full", "limited", "none"])
 def test_bounds_and_replay(mode):
-    config = Settings(mode, 12, (0, 2, 8))
+    config = Settings(mode, 12, (0, 2, 8), lower=True)
     for seed in [0, 1, 2147483647]:
         a, b = config.matrices(seed, *CENTERS)
         assert not np.allclose(a, b)
@@ -66,16 +86,16 @@ def test_invalid(options):
 
 
 def test_reference_and_rigid_pair():
-    config = Settings(recenter=True)
+    config = Settings(recenter=True, lower=True)
     base = PoseState().randomize(config, 7, CENTERS)
     with pytest.raises(ValueError):
         base.target()
     for m, c in zip((base.upper, base.lower), CENTERS):
         assert np.max(np.abs(transform(m, c))) <= 10
     ref = base.mark_reference()
-    both = ref.randomize(Settings(joint=True), 2, CENTERS)
+    both = ref.randomize(Settings(joint=True, lower=True), 2, CENTERS)
     np.testing.assert_allclose(both.target(), both.upper, atol=1e-12)
-    independent = both.randomize(Settings(), 3, CENTERS)
+    independent = both.randomize(Settings(lower=True), 3, CENTERS)
     trial = independent.trial
     correction = trial.delta.lower @ np.linalg.inv(trial.delta.upper)
     np.testing.assert_allclose(
@@ -89,7 +109,7 @@ def test_reference_and_rigid_pair():
 
 def test_geometry_matches_all_vertices():
     cloud = np.random.default_rng(4).normal(size=(350, 3)) * [1, 3, 4] + CENTERS[0]
-    a, b = Settings().matrices(12, *CENTERS)
+    a, b = Settings(lower=True).matrices(12, *CENTERS)
     diff = transform(a, cloud) - transform(b, cloud)
     metrics = Geometry.from_points(cloud).errors(a, b)
     assert metrics["rmse_mm"] == pytest.approx(np.sqrt((diff**2).sum(1).mean()))
@@ -105,24 +125,31 @@ def test_ai_frame_and_export(tmp_path, ext):
     for i, mesh in enumerate((upper, lower)):
         mesh.stored = True
         mesh.scale = i + 1.5
-        mesh.xform = Settings().matrices(18, *CENTERS)[i]
+        mesh.xform = Settings(lower=True).matrices(18, *CENTERS)[i]
     centers = np.stack([mesh.pair()[0].mean(0) for mesh in (upper, lower)])
-    state = PoseState().mark_reference().randomize(Settings(), 0, centers)
+    state = PoseState().mark_reference().randomize(Settings(lower=True), 0, centers)
     correction = state.target() @ np.linalg.inv(state.upper)
+    samples = sample_pair(lower, upper)
 
     class Perfect:
-        def align(self, l, u, report):
-            for (points, faces), mesh, t in [
-                (l, lower, state.lower),
-                (u, upper, state.upper),
+        def align(self, lp, ln, up, un, report):
+            for (points, normals), s, mesh, t in [
+                ((lp, ln), samples[0], lower, state.lower),
+                ((up, un), samples[1], upper, state.upper),
             ]:
-                np.testing.assert_array_equal(faces, mesh.faces)
+                # Scale, stored xform and scene pose are each applied exactly once.
+                world = transform(t @ mesh.initial, mesh.vertices)
+                assert distance(points, world, mesh.faces).max() < 1e-4
                 np.testing.assert_allclose(
-                    points, transform(t, mesh.pair()[0]), atol=1e-12
+                    points, transform(t, s.points[s.ids]), atol=1e-9
                 )
-            return correction
+                np.testing.assert_allclose(
+                    np.linalg.norm(normals, axis=1), 1, atol=1e-6
+                )
+            return Prediction(correction, "cpu", 0.0, True)
 
-    result = state.infer(Perfect(), upper, lower, lambda *_: None)
+    result = state.infer(Perfect(), upper, lower, lambda *_: None, None)
+    assert result.refinement.status == "off" and result.choice == "ai"
     np.testing.assert_allclose(result.upper, result.lower, atol=1e-12)
     moved = result.upper.copy()
     moved[2, 3] += 1

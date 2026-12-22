@@ -1,1 +1,1 @@
-"""Qt UI for Bite Alignment."""
+"""Qt UI for MEDIT Bite Assembly."""

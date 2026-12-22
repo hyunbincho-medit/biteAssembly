@@ -1,9 +1,14 @@
-Bite Alignment • internal research build
+MEDIT Bite Assembly • internal research build
 GARF (ai4ce/GARF, upstream revision 8c123c5) and the repository bite wrapper.
-The inference module adapts the PTv3 and SE(3) denoising forward computation for Windows.
-See GARF.txt (GPL version 3) and PTv3.txt (Pointcept MIT).
+v1.2.0 runs weights/garf_ts.pt: a TorchScript module exported by the repository's
+GARF/torchscript port (T-018), which re-implements the GARF PTv3 encoder and SE(3)
+denoiser with plain PyTorch operations. Weights: T-015-E006 best_raw.ckpt
+(non-EMA, epoch 259), no optimizer state or training data. SHA-256
+39d289cfb332b109b2f039c6124cb6ac1cfc45724bc706044d7a1990231ced07.
+The port is a derivative of GPL-3.0 code: see GARF.txt (GPL version 3) and
+PTv3.txt (Pointcept MIT).
 GARF denoiser credits puzzlefusion++, PTv3 serialization credits numpy-hilbert-curve.
-Weights derived from bite_garf_pub/last.ckpt, with no optimizer or training dataset.
+Contact refinement (w07_a15_lp) is the repository's own bitedata/refine.py method.
 meditMesh decoder from medit-platform/python-mesh-decoder 40f43a0 (repository copy).
 JPEG decoding via jpeg4py and libturbojpeg (Windows turbojpeg wheel).
 Third-party packages retain their own terms. Review distribution rights for the

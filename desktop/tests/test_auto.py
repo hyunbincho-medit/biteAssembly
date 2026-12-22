@@ -14,9 +14,9 @@ def test_real_alignment(qtbot):
     lower, upper = [load(p) for p in case_paths()]
     for m in [lower, upper]:
         m.warnings = []
-    w.apply_xform.setChecked(False)
+    w.use_gt.setChecked(False)
     w.loaded([(0, upper), (1, lower)])
-    assert not upper.stored and not lower.stored
+    assert upper.stored and lower.stored and w.state.reference is None
     errors = []
     w.error = errors.append
     ticks = []

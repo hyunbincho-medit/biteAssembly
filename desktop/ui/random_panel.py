@@ -34,8 +34,13 @@ class RandomPanel(QWidget):
         self.joint.setToolTip(
             "두 턱의 중심 사이에서 함께 회전하고 이동해 교합을 유지합니다."
         )
-        for box in (self.upper, self.lower):
-            box.setChecked(True)
+        # v1.2.0 default: move the maxilla only, keep the mandible pose.
+        defaults = Settings()
+        for box, checked in (
+            (self.upper, defaults.upper),
+            (self.lower, defaults.lower),
+        ):
+            box.setChecked(checked)
             box.toggled.connect(self.selection)
         row(layout, self.upper, self.lower, None, self.joint)
         self.preset = QComboBox()
@@ -79,17 +84,13 @@ class RandomPanel(QWidget):
         self.last.setObjectName("muted")
         layout.addWidget(self.last)
         self.apply = button("무작위 적용 / 재생성", self.randomize)
-        row(layout, self.apply, button("원본 복원", window.restore_original))
-        self.mark = button("현재 교합을 GT로 지정", self.mark_reference)
-        self.mark.setToolTip(
-            "올바르게 맞물린 상·하악만 기준으로 지정하세요. 새 변환의 시작 자세가 됩니다."
+        self.original = button("원본 복원", window.restore_original)
+        self.original.setToolTip(
+            "두 턱을 불러온 위치로 되돌립니다. GT 설정은 유지됩니다."
         )
-        self.restore = button(
-            "GT 복원", lambda: window.record(window.state.restore_reference(), fit=True)
-        )
-        row(layout, self.mark, self.restore)
+        row(layout, self.apply, self.original)
         self.overlay = QCheckBox("기준 상악 겹쳐 보기")
-        self.overlay.setStyleSheet("color:#65e3b0")
+        self.overlay.setStyleSheet("color:#0B7A53; font-weight:bold")
         self.overlay.toggled.connect(window.show_reference)
         layout.addWidget(self.overlay)
         self.metrics = QLabel()
@@ -156,12 +157,6 @@ class RandomPanel(QWidget):
             self.seed.setValue(randbelow(MAX_SEED + 1))
         return self.seed.value()
 
-    def mark_reference(self):
-        self.host.record(self.host.state.mark_reference())
-        self.host.statusBar().showMessage(
-            "현재 두 턱의 위치를 평가 기준으로 지정했습니다."
-        )
-
     def randomize(self):
         w = self.host
         state = w.state.randomize(self.settings(), self.next_seed(), w.centers)
@@ -171,26 +166,30 @@ class RandomPanel(QWidget):
     def sync(self, state: PoseState):
         self.selection()
         gt = state.reference is not None
-        for widget in (self.overlay, self.restore, self.count, self.threshold):
+        for widget in (self.overlay, self.count, self.threshold):
             widget.setEnabled(gt)
-        baseline = "GT" if gt else "원본"
         seed = f"  ·  적용 시드 {state.trial.seed}" if state.trial else ""
-        self.last.setText(f"재생성 기준  {baseline}{seed}")
+        self.last.setText(f"재생성 기준  불러온 위치{seed}")
         if not gt:
             self.metrics.setText(
-                "올바른 교합을 GT로 지정하면 오차와 반복 평가가 활성화됩니다."
+                "01 스캔 데이터의 '불러온 위치를 GT로 인식'을 켜면 "
+                "오차와 반복 평가가 활성화됩니다."
             )
             return
         target = state.target()
         lines = ["회전 오차  /  중심 오차  /  RMSE"]
-        for label, pose in (("현재", state.upper), ("AI", state.ai)):
+        for label, pose in (
+            ("현재", state.upper),
+            ("AI", state.ai),
+            ("보정", state.result("refined")),
+        ):
             if pose is not None:
                 values = self.host.geometry.errors(pose, target)
                 lines.append(
                     f"{label}  {values['rotation_deg']:.2f}°  /  {values['center_mm']:.3f} mm  /  {values['rmse_mm']:.3f} mm"
                 )
         if state.seconds is not None:
-            lines.append(f"AI 정렬 {state.seconds:.2f}초")
+            lines.append(f"AI 정렬 및 보정 {state.seconds:.2f}초")
         self.metrics.setText("\n".join(lines))
 
     def start_batch(self):
@@ -206,6 +205,7 @@ class RandomPanel(QWidget):
         count, threshold = self.count.value(), self.threshold.value()
         state, centers, geometry = w.state, w.centers, w.geometry
         upper, lower = w.meshes
+        method = w.method()
         self.summary.hide()
 
         def evaluate(engine, report):
@@ -220,7 +220,7 @@ class RandomPanel(QWidget):
 
                 progress(0, "무작위 변환")
                 trial = state.randomize(settings, (seed + i) % (MAX_SEED + 1), centers)
-                result = trial.infer(engine, upper, lower, progress)
+                result = trial.infer(engine, upper, lower, progress, method)
                 rows.append(batch_row(result, geometry, threshold, engine.device))
             report(100, "평가 저장 중")
             return save_batch(path, rows)
@@ -238,6 +238,7 @@ class RandomPanel(QWidget):
 
 def add_panel(window):
     toggle = QPushButton("▸   무작위 변환 및 GT 평가")
+    toggle.setObjectName("toggle")
     toggle.setCheckable(True)
     window.stack.addWidget(toggle)
     panel = RandomPanel(window)

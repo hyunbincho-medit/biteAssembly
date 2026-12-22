@@ -5,10 +5,10 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 
-def stage(root: Path) -> None:
-    dest = root / "dist/1.1.1/BiteAlignment"
-    if not (dest / "BiteAlignment.exe").exists():
-        raise FileNotFoundError("Build BiteAlignment.exe before staging.")
+def stage(root: Path, version: str, name: str = "MEDITBiteAssembly") -> None:
+    dest = root / "dist" / version / name
+    if not (dest / f"{name}.exe").exists():
+        raise FileNotFoundError(f"Build {name}.exe before staging.")
     # torch.utils.checkpoint imports this helper eagerly even for inference.
     # Collect just that module from the otherwise excluded test suite.
     package = Path("torch/testing/_internal")
@@ -26,7 +26,6 @@ def stage(root: Path) -> None:
         "scipy",
         "torch",
         "trimesh",
-        "safetensors",
         "vtk",
         "PySide6",
         "shiboken6",
@@ -49,4 +48,10 @@ def stage(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    stage(Path(__file__).resolve().parents[1])
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    from version import VERSION
+
+    stage(root, VERSION)

@@ -1,11 +1,26 @@
-"""Build PyInstaller onedir. Always stage under desktop/dist."""
+"""Build PyInstaller onedir under desktop/dist/<version>. Existing releases are kept."""
 
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from version import EXE_NAME, VERSION
+
+# v1.1.1 inference path (safetensors weights and the eager port) is not shipped.
+LEGACY = [
+    "safetensors",
+    "inference.engine",
+    "inference.encoder",
+    "inference.denoiser",
+    "inference.ops",
+    "inference.preprocessing",
+    "inference.metadata",
+    "bitedata",
+]
 
 
 def build() -> None:
@@ -15,13 +30,15 @@ def build() -> None:
         or sys.maxsize < 2**32
     ):
         raise SystemExit("Use Windows Python 3.11 x64")
-    weights = ROOT / "weights/bite_garf.safetensors"
-    if not weights.exists():
-        subprocess.run(
-            [sys.executable, "tools/extract_weights.py"], cwd=ROOT, check=True
-        )
-    name = "BiteAlignment"
-    dist = ROOT / "dist" / "1.1.1"
+    sys.path.insert(0, str(ROOT / "packaging"))
+    from prepare_model import prepare
+
+    weights = prepare()
+    name = EXE_NAME
+    dist = ROOT / "dist" / VERSION
+    if (dist / name).exists():
+        raise SystemExit(f"{dist / name} already exists. Move it away to rebuild.")
+    work = ROOT / "build" / VERSION
     args = [
         sys.executable,
         "-m",
@@ -30,15 +47,17 @@ def build() -> None:
         "--windowed",
         "--noupx",
         "--specpath",
-        str(ROOT / "build"),
+        str(work),
         "--workpath",
-        str(ROOT / "build"),
+        str(work),
         "--distpath",
         str(dist),
         "--paths",
         str(ROOT.parent),
         "--name",
         name,
+        "--add-data",
+        f"{ROOT / 'ui' / 'icons'}{os.pathsep}ui/icons",
         "--hidden-import",
         "meditmesh",
         "--hidden-import",
@@ -60,6 +79,7 @@ def build() -> None:
         "PySide6.QtWebEngineWidgets",
         "torch.utils.tensorboard",
         "torch.testing._internal",
+        *LEGACY,
     ):
         args.extend(["--exclude-module", module])
     subprocess.run(args + ["main.py"], cwd=ROOT, check=True)
@@ -68,7 +88,7 @@ def build() -> None:
     shutil.copy2(weights, out / "weights" / weights.name)
     from stage import stage
 
-    stage(ROOT)
+    stage(ROOT, VERSION, EXE_NAME)
     print("Ready:", out)
 
 

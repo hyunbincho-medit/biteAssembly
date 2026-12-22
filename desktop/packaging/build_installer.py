@@ -6,12 +6,29 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "dist" / "1.1.0" / "BiteAlignment"
-SCRIPT = ROOT / "packaging" / "BiteAlignment.iss"
 OUTPUT = ROOT / "installer"
+sys.path.insert(0, str(ROOT))
+# v1.1.0 and earlier: "Bite Alignment" with safetensors weights. From v1.2.0 the product
+# is "MEDIT Bite Assembly" with the TorchScript model.
+LEGACY = {
+    "name": "BiteAlignment",
+    "script": "BiteAlignment.iss",
+    "weights": "weights/bite_garf.safetensors",
+}
+CURRENT = {
+    "name": "MEDITBiteAssembly",
+    "script": "MEDITBiteAssembly.iss",
+    "weights": "weights/garf_ts.pt",
+}
+
+
+def product(version: str) -> dict:
+    parts = tuple(int(x) for x in version.split("."))
+    return LEGACY if parts < (1, 2, 0) else CURRENT
 
 
 def compiler() -> Path:
@@ -40,12 +57,12 @@ def compiler() -> Path:
     )
 
 
-def check_source(source: Path) -> None:
+def check_source(source: Path, spec: dict = LEGACY) -> None:
     for relative in (
-        "BiteAlignment.exe",
+        spec["name"] + ".exe",
         "README.md",
         "licenses/GARF.txt",
-        "weights/bite_garf.safetensors",
+        spec["weights"],
         "_internal/python311.dll",
         "_internal/torch/lib/torch_cuda.dll",
         "_internal/torch/lib/torch_cpu.dll",
@@ -75,13 +92,16 @@ def checksums(output: Path, base: str) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="1.1.0")
+    from version import VERSION
+
+    parser.add_argument("--version", default=VERSION)
     parser.add_argument("--split", action="store_true", help="Use 2 GB data slices")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
         parser.error("Use a version such as 1.1.0")
-    check_source(SOURCE)
-    base = "BiteAlignment_Setup_v" + args.version
+    spec = product(args.version)
+    check_source(ROOT / "dist" / args.version / spec["name"], spec)
+    base = spec["name"] + "_Setup_v" + args.version
     if (OUTPUT / (base + ".exe")).exists() or list(OUTPUT.glob(base + "-*.bin")):
         parser.error(
             "A release already exists. Archive it or specify another --version."
@@ -93,7 +113,8 @@ def main() -> None:
     ]
     if args.split:
         args_iscc.append("--define=SplitMedia=1")
-    subprocess.run([*args_iscc, str(SCRIPT)], cwd=ROOT, check=True)
+    script = ROOT / "packaging" / spec["script"]
+    subprocess.run([*args_iscc, str(script)], cwd=ROOT, check=True)
     print("Checksums:", checksums(OUTPUT, base))
 
 
