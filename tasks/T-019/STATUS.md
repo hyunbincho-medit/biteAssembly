@@ -42,3 +42,4 @@
   - 남은 일: 사용자 선택에 따른 `.pt`의 val 428 검증, CPU E007 완료 후 비교, E009 README.
   - 필요 승인: 커밋.
   - 총괄 확인 필요: 배포 LibTorch 2.14.0 전환과 Windows 재검증.
+- 2026-12-22 14:20 KST · CPU E007(val 428×full/cut) 완료(14:15). full 중앙값 1.359 mm, cut 1.232 mm로 MPS와 같고 >5 mm·뒤집힘·NaN도 같다. MPS↔CPU 사례별 회전 차이 중앙값 1.1e-5°, 최대 0.027°(cut), 0.5 mm 이상 변화 0건이다. 상세 [RESULTS](RESULTS.md#t-019-e007). 남은 일: 사용자 선택에 따른 2.14.0 `.pt` val 428 검증, E009 README. 필요 승인: 커밋, push.
