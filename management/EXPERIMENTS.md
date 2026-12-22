@@ -2,7 +2,7 @@
 
 기존 결과에 소급 발급했고, 실행이 확인된 새 실험을 추가한다. 각 ID에서 가설과 연결된 업무의 상세 기록·대조·한계로 이동한다. 기존 파일 이름은 바꾸지 않았다. 확인된 과거 비교 단위에 부여한 ID이며 세부 seed·회차는 같은 비교 안에서 관리한다. 계획만 확인된 실험에는 완료값을 부여하지 않는다. 중단된 T-005-E013·E014는 완료 결과에 포함하지 않는다.
 
-[Eda](../tasks/T-013/RESULTS.md)와 [MOCA 변형](../tasks/T-014/RESULTS.md)은 검토 단계다. [GARF](../tasks/T-015/RESULTS.md)는 마지막 seed 대조 중이다. [VoxelMIP](../tasks/T-016/REPORTS.md)는 실행별 ID를 집계한다. 반복 seed와 진행 중인 실험도 포함하므로 기록 수와 독립적인 연구 수는 다르다.
+[Eda](../tasks/T-013/RESULTS.md)와 [MOCA 변형](../tasks/T-014/RESULTS.md)은 검토 단계다. [GARF](../tasks/T-015/RESULTS.md)는 마지막 seed 대조 중이다. [VoxelMIP T-016 최종 보고서](../tasks/T-016/FINAL_REPORT.md)에 352건의 사전 판정과 탐색 결과, 구조별 원인 분석을 정리했다. 반복 seed와 진행 중인 실험도 포함하므로 기록 수와 독립적인 연구 수는 다르다.
 
 | Experiment ID | 비교 단위 | 검증 |
 |---|---|---|
@@ -86,6 +86,10 @@
 | [T-014-E020](../tasks/T-014/RESULTS.md#t-014-e020) | MOCA 변형 · 접촉 비율 기반 선택 · val | Preliminary |
 | [T-014-E021](../tasks/T-014/RESULTS.md#t-014-e021) | MOCA 변형 · E016·E018 앙상블 | Preliminary |
 | [T-014-E022](../tasks/T-014/RESULTS.md#t-014-e022) | MOCA 변형 · 1,600회 학습 | Preliminary |
+| [T-014-E023](../tasks/T-014/RESULTS.md#t-014-e023) | 상세 결과 기록 참조 | Unverified |
+| [T-014-E024](../tasks/T-014/RESULTS.md#t-014-e024) | 상세 결과 기록 참조 | Unverified |
+| [T-014-E025](../tasks/T-014/RESULTS.md#t-014-e025) | 상세 결과 기록 참조 | Unverified |
+| [T-014-E026](../tasks/T-014/RESULTS.md#t-014-e026) | 상세 결과 기록 참조 | Unverified |
 | [T-015-E001](../tasks/T-015/RESULTS.md#t-015-e001) | GARF · 기준선 및 EMA 검사 | Preliminary |
 | [T-015-E002](../tasks/T-015/RESULTS.md#t-015-e002) | GARF · 대조군 | Preliminary |
 | [T-015-E003](../tasks/T-015/RESULTS.md#t-015-e003) | GARF · 데이터 정리 | Preliminary |
@@ -94,6 +98,8 @@
 | [T-015-E006](../tasks/T-015/RESULTS.md#t-015-e006) | GARF · 종합 학습 | Preliminary |
 | [T-015-E007](../tasks/T-015/RESULTS.md#t-015-e007) | GARF · 최종 test · 후처리 full 0.914 mm | Preliminary |
 | [T-015-E008](../tasks/T-015/RESULTS.md#t-015-e008) | GARF · 학습 seed 대조 · 진행 | Unverified |
+| [T-015-E009](../tasks/T-015/RESULTS.md#t-015-e009) | 상세 결과 기록 참조 | Unverified |
+| [T-015-E010](../tasks/T-015/RESULTS.md#t-015-e010) | 상세 결과 기록 참조 | Unverified |
 | [T-016-E001](../tasks/T-016/RESULTS.md#t-016-e001) | A1 Small · seed 181217 · 평균 21.773 mm | Preliminary |
 | [T-016-E002](../tasks/T-016/RESULTS.md#t-016-e002) | A2 Base · seed 181217 · 평균 21.756 mm | Preliminary |
 | [T-016-E003](../tasks/T-016/RESULTS.md#t-016-e003) | A3 Large · seed 181217 · 평균 21.784 mm | Unverified |
@@ -457,8 +463,36 @@
 | [T-017-E009](../tasks/T-017/RESULTS.md#t-017-e009) | 접촉 분포 보존 조건 · train 재평가, 새 val 100건 완료 | Preliminary |
 | [T-017-E010](../tasks/T-017/RESULTS.md#t-017-e010) | 최종 이동 보호 · 큰 교란 복구 손실 | Preliminary |
 | [T-017-E011](../tasks/T-017/RESULTS.md#t-017-e011) | adaptive400 완료 · 채택 보류 | Preliminary |
-| [T-017-E012](../tasks/T-017/RESULTS.md#t-017-e012) | 초기 자세 원복 조건 · 400건 탐색 완료 후 별도 1,200건 검증 중 | Preliminary |
-| [T-017-E013](../tasks/T-017/RESULTS.md#t-017-e013) | 초기 접촉 지지 강화 · 파일럿 재집계 후 채택 보류 | Preliminary |
+| [T-017-E012](../tasks/T-017/RESULTS.md#t-017-e012) | 초기 자세 원복 조건 · 별도 1,200건 완료 | Preliminary |
+| [T-017-E013](../tasks/T-017/RESULTS.md#t-017-e013) | 초기 접촉 지지 강화 · 별도 1,200건 재처리 완료 | Preliminary |
+| [T-017-E014](../tasks/T-017/RESULTS.md#t-017-e014) | 접촉 중심 고정 회전 축소 · 별도 표본 및 품질 검산 진행 | Preliminary |
+| [T-017-E015](../tasks/T-017/RESULTS.md#t-017-e015) | 희소 대응점 재탐색 · 사전 등록 및 합성 검사, 실자료 대기 | Unverified |
+| [T-017-E016](../tasks/T-017/RESULTS.md#t-017-e016) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E017](../tasks/T-017/RESULTS.md#t-017-e017) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E018](../tasks/T-017/RESULTS.md#t-017-e018) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E019](../tasks/T-017/RESULTS.md#t-017-e019) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E020](../tasks/T-017/RESULTS.md#t-017-e020) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E021](../tasks/T-017/RESULTS.md#t-017-e021) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E022](../tasks/T-017/RESULTS.md#t-017-e022) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E023](../tasks/T-017/RESULTS.md#t-017-e023) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E024](../tasks/T-017/RESULTS.md#t-017-e024) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E025](../tasks/T-017/RESULTS.md#t-017-e025) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E026](../tasks/T-017/RESULTS.md#t-017-e026) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E027](../tasks/T-017/RESULTS.md#t-017-e027) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E028](../tasks/T-017/RESULTS.md#t-017-e028) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E029](../tasks/T-017/RESULTS.md#t-017-e029) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E030](../tasks/T-017/RESULTS.md#t-017-e030) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E031](../tasks/T-017/RESULTS.md#t-017-e031) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E032](../tasks/T-017/RESULTS.md#t-017-e032) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E033](../tasks/T-017/RESULTS.md#t-017-e033) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E034](../tasks/T-017/RESULTS.md#t-017-e034) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E035](../tasks/T-017/RESULTS.md#t-017-e035) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E036](../tasks/T-017/RESULTS.md#t-017-e036) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E037](../tasks/T-017/RESULTS.md#t-017-e037) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E038](../tasks/T-017/RESULTS.md#t-017-e038) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E039](../tasks/T-017/RESULTS.md#t-017-e039) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E040](../tasks/T-017/RESULTS.md#t-017-e040) | 상세 결과 기록 참조 | Unverified |
+| [T-017-E041](../tasks/T-017/RESULTS.md#t-017-e041) | 상세 결과 기록 참조 | Unverified |
 | [T-018-E001](../tasks/T-018/RESULTS.md#t-018-e001) | 환경 및 가중치 확인 | Preliminary |
 | [T-018-E002](../tasks/T-018/RESULTS.md#t-018-e002) | 기본 연산 구현 | Preliminary |
 | [T-018-E003](../tasks/T-018/RESULTS.md#t-018-e003) | TorchScript 변환 | Preliminary |
@@ -469,6 +503,26 @@
 | [T-020-E001](../tasks/T-020/RESULTS.md#t-020-e001) | split_v1 거리 품질 재집계 | Verified (집계) |
 | [T-020-E006](../tasks/T-020/RESULTS.md#t-020-e006) | train 전용 정제 분할 생성 | Verified (분할) |
 | [T-020-E007](../tasks/T-020/RESULTS.md#t-020-e007) | 고정 예측 품질군별 보조 평가 | Preliminary |
+
+| [T-021-E001](../tasks/T-021/RESULTS.md#t-021-e001) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E002](../tasks/T-021/RESULTS.md#t-021-e002) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E003](../tasks/T-021/RESULTS.md#t-021-e003) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E004](../tasks/T-021/RESULTS.md#t-021-e004) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E005](../tasks/T-021/RESULTS.md#t-021-e005) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E006](../tasks/T-021/RESULTS.md#t-021-e006) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E007](../tasks/T-021/RESULTS.md#t-021-e007) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E008](../tasks/T-021/RESULTS.md#t-021-e008) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E009](../tasks/T-021/RESULTS.md#t-021-e009) | 상세 결과 기록 참조 | Unverified |
+
+| [T-021-E010](../tasks/T-021/RESULTS.md#t-021-e010) | 상세 결과 기록 참조 | Unverified |
 
 ## Leaderboard
 
