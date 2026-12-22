@@ -1,10 +1,10 @@
 # biteAssembly 연구 대시보드
 
-업무 최근 갱신 2026-12-22 08:56 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
+업무 최근 갱신 2026-12-22 14:29 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
 
 ## Executive Summary
 
-**업무 21건 · 실험·검토 기록 521건**　BLOCKED 1 · DONE 1 · IN_PROGRESS 2 · PAUSED 2 · REVIEW 11 · TODO 1 · UNKNOWN 3
+**업무 22건 · 실험·검토 기록 521건**　BLOCKED 1 · DONE 1 · IN_PROGRESS 2 · PAUSED 2 · REVIEW 11 · TODO 2 · UNKNOWN 3
 
 진행 확인 핵심 2건 · 보조 0건 · 동시 작업 수 제한 없음
 
@@ -55,6 +55,7 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-009](../tasks/T-009/TASK.md) | Windows GARF 추론·평가 도구 | P2 | Host | [UNKNOWN](../tasks/T-009/STATUS.md) | UNKNOWN | [1.1.0 검증 기록, 1.1.1 로컬](../tasks/T-009/RESULTS.md) | 1.1.1 검증 기록과 가중치 대응 확인 | 2026-12-18 09:32 |
 | [T-014](../tasks/T-014/TASK.md) | MOCA 교합 정렬 학습 및 RPF 비교 | P2 | 47 | [IN_PROGRESS](../tasks/T-014/STATUS.md) | UNKNOWN | [E026 접촉 거리 손실 · 평균 0.17~0.26 mm 감소, 후처리 후 중앙값 동일](../tasks/T-014/RESULTS.md) | E027 RESULTS 항목 작성 확인 · E028 순차 진행 · test 누적 2회 유지 | 2026-12-22 08:49 |
 | [T-015](../tasks/T-015/TASK.md) | GARF 학습 전략 개선 | P2 | 46 | [REVIEW](../tasks/T-015/STATUS.md) | — | [E009 선택 규칙·E010 회전 앙상블 미채택 · 합의 거리 5 mm 초과 AUC 0.87](../tasks/T-015/RESULTS.md) | 신뢰도 표시 반영, lq 후처리 확인, 600 epoch 학습(미승인) 중 선택 | 2026-12-22 08:49 |
+| [T-022](../tasks/T-022/TASK.md) | GARF 학습용 Docker 컨테이너 (45번) | P2 | 45 | [TODO](../tasks/T-022/STATUS.md) | — | [등록 · 45번 A6000 2장 유휴, 디스크 91% 사용](../tasks/T-022/RESULTS.md) | E001 Host에서 docker/garf/ 작성 · 45번 빌드는 사용자 수행 | 2026-12-22 14:29 |
 | [T-010](../tasks/T-010/TASK.md) | RPF TorchScript 이식 | P3 | 46 | [REVIEW](../tasks/T-010/STATUS.md) | — | [full 중앙값 4.1101 mm 확인](../tasks/T-010/RESULTS.md) | cut 저하와 원본 대조 검토 | 2026-12-18 09:46 |
 | [T-011](../tasks/T-011/TASK.md) | 공용 VoxelMIP 컨테이너 | P3 | 45 | [UNKNOWN](../tasks/T-011/STATUS.md) | — | [T-012 학습 관측 · 격리 검증 미확인](../tasks/T-011/RESULTS.md) | 격리 검증 근거 확인 | 2026-12-18 09:49 |
 
