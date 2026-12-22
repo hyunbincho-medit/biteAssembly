@@ -1,6 +1,6 @@
 # T-022 · GARF Docker 진행 상태
 
-- 상태 `TODO` · 총괄 2026-12-22 14:29 KST · 45번 · 등록 완료 · E001(Host에서 docker/garf/ 작성) 착수 대기
+- 상태 `IN_PROGRESS` · 총괄 2026-12-23 08:32 KST · 45번 · E003 실행 중, E004·E005 자동 연결
 - 담당 역할 GARF Container Agent. 작업자 미배정, 실행 중인 실험 없음.
 - [D-035](../../management/DECISIONS.md)에 따라 등록과 Host 작성만 승인되었다. 다음은 승인이 필요하다: 45번 빌드·실행(사용자 수행), 컨테이너 인터넷 사용, 46번에서 체크포인트 복사, 총괄 조회 범위 확대, 본 학습, 커밋.
 - 45번 관측(14:27): A6000 2장 유휴, 드라이버 595.91, 디스크 91% 사용(78 GB 남음), 작업 공간 HEAD `d1aa08e`, GARF 학습 자료 없음.
@@ -19,3 +19,32 @@
   - 다음 단계: E002 45번 빌드·run·verify(사용자 수행, `docker/garf/README.md` 절차). flash_attn이 A6000 2장에서 OK인지 확인.
   - 필요 승인: Git 커밋(`docker/garf/`, T-022 기록), E002 45번 빌드·실행, 작업 공간 코드 갱신 방법 결정, 컨테이너 인터넷 사용(E003), 46번 E006 체크포인트 복사, 총괄 조회 범위 8791 추가.
 - 2026-12-22 15:00 KST · 담당 · 사용자 커밋 승인. `docker/garf/`와 T-022 기록만 main에 커밋(push 없음). 상태 `REVIEW` 유지.
+- 2026-12-22 15:06 KST · 담당 · 45번 `voxelmip-agent` 제거(사용자 직접 수행, 사용자 결정)
+  - 제거 전 확인(15:04): GPU 2장 1 MiB·0%, 프로세스 없음, tmux 없음, SSH 접속 세션 없음(sshd listener만).
+  - 결과: `docker ps -a -f name=voxelmip` 없음, `docker images voxelmip-agent` 없음. `df -h /` 878G 중 769G 사용, 65G 남음(93%).
+  - 추가 확인: `voxelmip-net` 제거됨, 홈 볼륨 `voxelmip-agent-home` 보존. 이미지 백업 여부는 UNKNOWN(사용자 미답).
+  - 디스크: 14:27 관측(컨테이너 루트 78 GB 남음)보다 13 GB 적다. 측정 위치 차이 또는 다른 사용자의 사용으로 보이나 원인 미확인.
+  - 총괄 반영 필요: D-035의 "기존 voxelmip-agent는 그대로 둔다" 변경을 결정 기록에, 45번 모니터링 대상(8790 컨테이너) 소멸을 MACHINES·monitor.py에. garf-agent는 GPU 2·3 단독 사용.
+- 상태 `IN_PROGRESS` · 담당 2026-12-22 15:10 KST · 45번 호스트 · E002 빌드 진행 중(사용자 직접 수행)
+  - 근거: 사용자 보고. tmux `garfbuild` 안에서 `docker build ... -t garf-agent:1` 시작 15:09:43 KST(서버 06:09:43 UTC), 로그 `~/garf-docker/build.log`. 키는 `~/voxelmip-docker/keys/authorized_keys` 복사.
+  - 첫 시도(15:07)는 여러 줄 붙여넣기로 build가 실행되지 않음(build.log 없음, docker build 프로세스 없음). 재입력으로 시작.
+  - 빌드 전 디스크: `/` 65 GB 남음(93%).
+  - 다음: 빌드 결과(build.log 끝, 이미지 크기, 빌드 후 df) → run.sh → verify.sh(GPU 0·1 flash_attn 판정).
+- 2026-12-22 15:13 KST · 담당 · E002 빌드 중복 실행 정리(사용자 보고)
+  - tmux 분리 시 첫 붙여넣기에서 바깥 셸에 대기하던 `docker build`가 15:11:08에 tmux 밖에서 추가 실행됨. 사용자가 Ctrl+C로 중단.
+  - 확인: `docker build` 프로세스 1개(PID 211507, 15:09 시작, tmux pts/14). 로그 4/12 pip 설치 진행(약 50초 시점, 100~140 MB/s).
+  - 영향: build.log 앞부분이 중복 실행의 `>` 재생성으로 깨졌을 수 있음(grep -a 필요). 빌드 결과 판정은 로그 끝, 이미지, verify.sh 기준으로 한다.
+- 상태 `IN_PROGRESS` · 담당 2026-12-23 08:01 KST · 45번 · E002 verify.sh 통과(사용자 보고)
+  - 근거: `garf-agent` 실행(run.sh 기본값, 8791, GPU 2·3), verify.sh "모든 점검 통과". A6000 2장(cc 8.6) 각각 flash_attn·spconv·pytorch3d·torch_scatter·torch_cluster OK. 원본 data 2개 읽기 전용.
+  - 미확인: 빌드 EXIT·종료 시각, 이미지 크기, 빌드 후 디스크. 받으면 E002 종료하고 REVIEW로 옮긴다.
+  - 다음 단계 후보: E003(점 데이터·라벨 재생성, 공개 가중치, E006 체크포인트), E004(check_bite.py, 2-GPU 학습 기동).
+  - 필요 승인: 작업 공간 코드 갱신 방법, 컨테이너 인터넷 사용(gdown, upstream clone), 46번 E006 체크포인트 복사, 총괄 조회 범위 8791 추가.
+- 2026-12-23 08:02 KST · 담당 · GPU 할당 확인: `garf-agent` DeviceIDs ["2","3"], 컨테이너 GPU 0·1의 Bus-Id 41:00.0·61:00.0 = 호스트 2·3번. 45번 호스트 GPU 6·7은 다른 사용자 학습(약 47 GB씩) 중, 0·1·4·5·2·3 유휴(사용자 보고 nvidia-smi 08:01).
+- 상태 `REVIEW` · 담당 2026-12-23 08:03 KST · 45번 · E002 완료, 총괄 검토 대기
+  - 근거: garf-agent:1 (941a27a00040) 9.95 GB, build.log pip check·import OK, verify.sh 모든 점검 통과, GPU 2·3 매핑 확인. build.log의 context canceled는 중단한 중복 실행 출력.
+  - 45번 디스크 / 78 GB 남음(91%).
+  - 다음 단계: E003·E004. 필요 승인: 작업 공간 코드 갱신 방법, 컨테이너 인터넷 사용, 46번 E006 체크포인트 복사, 총괄 조회 범위 8791 추가.
+  - 총괄 반영 필요(이전 항목 포함): D-035 voxelmip-agent 유지 조건 변경, MACHINES·monitor.py의 45번 대상(8790 소멸, 8791 추가 여부).
+- 상태 `IN_PROGRESS` · 총괄 세션 2026-12-23 08:32 KST · E003 착수(사용자 승인 D-038)
+  - 46번 → Host → 45번 직접 전달. `GARF.ckpt`, E006 `best_raw.ckpt` sha256 일치. 코드는 08:26에 이미 `d886232`로 갱신돼 있어 복사하지 않았다.
+  - 45번 `GARF/runs/t022/chain.sh`가 점 추출 → 접촉 라벨 → `check_bite.py` → 동시 학습 측정 → E006 val 평가를 순서대로 실행한다. 로그는 같은 폴더의 `chain.log`.

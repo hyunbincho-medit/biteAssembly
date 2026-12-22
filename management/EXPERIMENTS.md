@@ -90,6 +90,7 @@
 | [T-014-E024](../tasks/T-014/RESULTS.md#t-014-e024) | 상세 결과 기록 참조 | Unverified |
 | [T-014-E025](../tasks/T-014/RESULTS.md#t-014-e025) | 상세 결과 기록 참조 | Unverified |
 | [T-014-E026](../tasks/T-014/RESULTS.md#t-014-e026) | 상세 결과 기록 참조 | Unverified |
+| [T-014-E027](../tasks/T-014/RESULTS.md#t-014-e027) | 상세 결과 기록 참조 | Unverified |
 | [T-015-E001](../tasks/T-015/RESULTS.md#t-015-e001) | GARF · 기준선 및 EMA 검사 | Preliminary |
 | [T-015-E002](../tasks/T-015/RESULTS.md#t-015-e002) | GARF · 대조군 | Preliminary |
 | [T-015-E003](../tasks/T-015/RESULTS.md#t-015-e003) | GARF · 데이터 정리 | Preliminary |
@@ -100,6 +101,7 @@
 | [T-015-E008](../tasks/T-015/RESULTS.md#t-015-e008) | GARF · 학습 seed 대조 · 진행 | Unverified |
 | [T-015-E009](../tasks/T-015/RESULTS.md#t-015-e009) | 상세 결과 기록 참조 | Unverified |
 | [T-015-E010](../tasks/T-015/RESULTS.md#t-015-e010) | 상세 결과 기록 참조 | Unverified |
+| [T-015-E011](../tasks/T-015/RESULTS.md#t-015-e011) | 상세 결과 기록 참조 | Unverified |
 | [T-016-E001](../tasks/T-016/RESULTS.md#t-016-e001) | A1 Small · seed 181217 · 평균 21.773 mm | Preliminary |
 | [T-016-E002](../tasks/T-016/RESULTS.md#t-016-e002) | A2 Base · seed 181217 · 평균 21.756 mm | Preliminary |
 | [T-016-E003](../tasks/T-016/RESULTS.md#t-016-e003) | A3 Large · seed 181217 · 평균 21.784 mm | Unverified |
@@ -507,6 +509,7 @@
 | [T-019-E005](../tasks/T-019/RESULTS.md#t-019-e005) | 상세 결과 기록 참조 | Unverified |
 | [T-019-E006](../tasks/T-019/RESULTS.md#t-019-e006) | 상세 결과 기록 참조 | Unverified |
 | [T-019-E007](../tasks/T-019/RESULTS.md#t-019-e007) | 상세 결과 기록 참조 | Unverified |
+| [T-019-E008](../tasks/T-019/RESULTS.md#t-019-e008) | 상세 결과 기록 참조 | Unverified |
 | [T-020-E001](../tasks/T-020/RESULTS.md#t-020-e001) | split_v1 거리 품질 재집계 | Verified (집계) |
 | [T-020-E006](../tasks/T-020/RESULTS.md#t-020-e006) | train 전용 정제 분할 생성 | Verified (분할) |
 | [T-020-E007](../tasks/T-020/RESULTS.md#t-020-e007) | 고정 예측 품질군별 보조 평가 | Preliminary |
@@ -537,6 +540,10 @@
 | [T-021-E015](../tasks/T-021/RESULTS.md#t-021-e015) | 상세 결과 기록 참조 | Unverified |
 | [T-021-E016](../tasks/T-021/RESULTS.md#t-021-e016) | 상세 결과 기록 참조 | Unverified |
 | [T-021-E017](../tasks/T-021/RESULTS.md#t-021-e017) | 상세 결과 기록 참조 | Unverified |
+| [T-022-E001](../tasks/T-022/RESULTS.md#t-022-e001) | 상세 결과 기록 참조 | Unverified |
+| [T-022-E002](../tasks/T-022/RESULTS.md#t-022-e002) | 상세 결과 기록 참조 | Unverified |
+| [T-022-E003](../tasks/T-022/RESULTS.md#t-022-e003) | 45번 학습 자료 준비 | Unverified |
+| [T-023-E001](../tasks/T-023/RESULTS.md#t-023-e001) | E006 train 평가로 오차 원인 진단 | Unverified |
 
 ## Leaderboard
 

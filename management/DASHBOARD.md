@@ -4,9 +4,11 @@
 
 ## Executive Summary
 
-**업무 22건 · 실험·검토 기록 521건**　BLOCKED 1 · DONE 2 · IN_PROGRESS 1 · PAUSED 2 · REVIEW 11 · TODO 2 · UNKNOWN 3
+**업무 23건 · 실험·검토 기록 528건**　DONE 3 · IN_PROGRESS 4 · PAUSED 2 · REVIEW 10 · TODO 1 · UNKNOWN 3
 
-진행 확인 핵심 1건 · 보조 0건 · 동시 작업 수 제한 없음
+진행 확인 핵심 2건 · 보조 2건 · 동시 작업 수 제한 없음
+
+**12월 23일 07:54 KST 현황**　47번은 [T-014](../tasks/T-014/STATUS.md) E028 학습 중이다(07:53 기준 633/800 epoch). E027은 후처리 전 큰 오차를 줄였지만 후처리 후 중앙값은 개선되지 않았다. 46번 [T-015](../tasks/T-015/STATUS.md) E011은 04:35에 끝났다. 후처리 전 val full 중앙값은 1.272 mm로 줄었고, 후처리 후에는 0.872 mm로 사실상 같다. [T-017](../tasks/T-017/STATUS.md)은 담당 세션의 160번 SSH가 승인되지 않아 06:02부터 BLOCKED다. [T-022](../tasks/T-022/STATUS.md)의 45번 빌드 결과는 아직 기록되지 않았다. 46·160번은 유휴다. [장비별 관측](MACHINES.md#12월-23일-수요일-관측)
 
 **12월 22일 08:56 KST 75번 복구**　75번 SSH가 다시 응답했다. 08:54:52에 T-017 `refine.clinical` 프로세스(PID 1142·1145)가 새로 시작됐고 GPU는 0%다. 12/21 18:22에 관측한 E026·E029·E033의 PID는 보이지 않는다. 장비 재시작 여부와 새 프로세스의 실험 ID는 [T-017](../tasks/T-017/STATUS.md) 담당 검산으로 확인한다. Host 합성 검산 E086~E094에서도 채택 후보는 없다.
 
@@ -44,17 +46,17 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-012](../tasks/T-012/TASK.md) | VoxelMIP 고해상도 및 Adaptive Voxel Spacing 연구 | P1 | 45 | [REVIEW](../tasks/T-012/STATUS.md) | — | [C4 96³·160³ 완료 · 평균 21.70 / 21.21 mm](../tasks/T-012/RESULTS.md) | 중앙값 악화와 회전 실패 감소 검토 | 2026-12-18 13:42 |
 | [T-013](../tasks/T-013/TASK.md) | Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 160 | [REVIEW](../tasks/T-013/STATUS.md) | — | [test full 후처리 1.077 mm · 5 mm 초과 22건](../tasks/T-013/RESULTS.md) | 목표 틈 0.2 mm를 다른 자세 seed로 검증 | 2026-12-21 07:00 |
 | [T-018](../tasks/T-018/TASK.md) | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | P1 | Host | [REVIEW](../tasks/T-018/STATUS.md) | — | [E007 완료 보고 · val full 1.346 / cut 1.233 mm](../tasks/T-018/RESULTS.md) | 최종 산출물 및 C++ 단일 샘플 검증 범위 검토 | 2026-12-21 13:54 |
-| [T-019](../tasks/T-019/TASK.md) | GARF TorchScript macOS 이식 및 MPS·CPU 검증 | P1 | Mac 미배정 | [BLOCKED](../tasks/T-019/STATUS.md) | — | [T-018 기준 모델 해시 확인](../tasks/T-019/RESULTS.md) | Mac 장비·경로 지정 후 E001 환경 확인 | 2026-12-21 13:48 |
+| [T-019](../tasks/T-019/TASK.md) | GARF TorchScript macOS 이식 및 MPS·CPU 검증 | P1 | Mac M2 Pro | [IN_PROGRESS](../tasks/T-019/STATUS.md) | — | [E007·E008 완료 · val full 1.359 / cut 1.232 mm · MPS 2.9.0 10.8초, 2.14.0 5.2초](../tasks/T-019/RESULTS.md) | 2.14.0 전환과 val 428 재검증 여부 결정 · E009 README | 2026-12-23 07:54 |
 | [T-020](../tasks/T-020/TASK.md) | 교합 GT 품질 검증 및 정제 학습 분할 | P1 | Host | [TODO](../tasks/T-020/STATUS.md) | — | [train 3315건 검증 · val/test 428건씩 유지](../tasks/T-020/RESULTS.md) | 원본 면 거리 및 T-017 품질군 교차 분석 | 2026-12-21 12:32 |
-| [T-021](../tasks/T-021/TASK.md) | Desktop v1.2.0 · GARF TorchScript와 교합 후처리 통합 | P1 | Host | [REVIEW](../tasks/T-021/STATUS.md) | — | [v1.2.0 빌드 · E001~E010 완료 · pytest 57건 통과](../tasks/T-021/RESULTS.md) | 보정 기본값(cut 5 mm 초과 10→16)·주색·커밋 결정 | 2026-12-22 08:49 |
+| [T-021](../tasks/T-021/TASK.md) | Desktop v1.2.0 · GARF TorchScript와 교합 후처리 통합 | P1 | Host | [REVIEW](../tasks/T-021/STATUS.md) | — | [v1.2.0 설치 파일 생성 · E001~E017 완료 · pytest 56건 통과 보고](../tasks/T-021/RESULTS.md) | 보정 기본값(cut 5 mm 초과 10→16)·주색 결정 · 설치 시험 | 2026-12-23 07:54 |
+| [T-023](../tasks/T-023/TASK.md) | GARF 오차 진단과 정밀 보정 모델 (Coarse-to-Fine) | P1 | 45·46 | [IN_PROGRESS](../tasks/T-023/STATUS.md) | T-023-E001 | [46번 E006 train 평가 실행 중 · 판정 기준 사전 고정](../tasks/T-023/RESULTS.md) | E001 판정 보고 → E004 필요 여부와 학습 승인 요청 | 2026-12-23 08:32 |
 | [T-002](../tasks/T-002/TASK.md) | BiTr 기준 모델 | P2 | 47 | [REVIEW](../tasks/T-002/STATUS.md) | — | [full 중앙값 6.6482 mm 확인](../tasks/T-002/RESULTS.md) | compare3의 점 추출·입력 조건 대조 | 2026-12-18 09:46 |
 | [T-003](../tasks/T-003/TASK.md) | RPF 접촉 사전학습과 정렬 | P2 | 46 | [REVIEW](../tasks/T-003/STATUS.md) | — | [기본 4.2342 / 접촉 3.5267 mm](../tasks/T-003/RESULTS.md) | 학습량 차이와 중단 이력 검토 | 2026-12-18 09:46 |
 | [T-006](../tasks/T-006/TASK.md) | VoxelMIP 해상도 대조 | P2 | 160·47 | [PAUSED](../tasks/T-006/STATUS.md) | — | [격자 단위 검사 통과 · 대조 학습 미실행](../tasks/T-006/RESULTS.md) | 기준 가중치·장비·실행 승인 확인 | 2026-12-18 10:03 |
 | [T-007](../tasks/T-007/TASK.md) | GARF 접촉 기반 후처리 | P2 | 46 | [REVIEW](../tasks/T-007/STATUS.md) | — | [후처리 test 1.559 → 0.944 mm](../tasks/T-007/RESULTS.md) | 5 mm 초과 증가 및 GT 의존 검토 | 2026-12-18 09:46 |
 | [T-009](../tasks/T-009/TASK.md) | Windows GARF 추론·평가 도구 | P2 | Host | [UNKNOWN](../tasks/T-009/STATUS.md) | UNKNOWN | [1.1.0 검증 기록, 1.1.1 로컬](../tasks/T-009/RESULTS.md) | 1.1.1 검증 기록과 가중치 대응 확인 | 2026-12-18 09:32 |
-| [T-014](../tasks/T-014/TASK.md) | MOCA 교합 정렬 학습 및 RPF 비교 | P2 | 47 | [IN_PROGRESS](../tasks/T-014/STATUS.md) | UNKNOWN | [E026 접촉 거리 손실 · 평균 0.17~0.26 mm 감소, 후처리 후 중앙값 동일](../tasks/T-014/RESULTS.md) | E027 RESULTS 항목 작성 확인 · E028 순차 진행 · test 누적 2회 유지 | 2026-12-22 08:49 |
-| [T-015](../tasks/T-015/TASK.md) | GARF 학습 전략 개선 | P2 | 46 | [REVIEW](../tasks/T-015/STATUS.md) | — | [E009 선택 규칙·E010 회전 앙상블 미채택 · 합의 거리 5 mm 초과 AUC 0.87](../tasks/T-015/RESULTS.md) | 신뢰도 표시 반영, lq 후처리 확인, 600 epoch 학습(미승인) 중 선택 | 2026-12-22 08:49 |
-| [T-022](../tasks/T-022/TASK.md) | GARF 학습용 Docker 컨테이너 (45번) | P2 | 45 | [TODO](../tasks/T-022/STATUS.md) | — | [등록 · 45번 A6000 2장 유휴, 디스크 91% 사용](../tasks/T-022/RESULTS.md) | E001 Host에서 docker/garf/ 작성 · 45번 빌드는 사용자 수행 | 2026-12-22 14:29 |
+| [T-014](../tasks/T-014/TASK.md) | MOCA 교합 정렬 학습 및 RPF 비교 | P2 | 47 | [IN_PROGRESS](../tasks/T-014/STATUS.md) | UNKNOWN | [E027 인코더 학습 · 후처리 전 full 5 mm 초과 9.6 → 7.0%, 후처리 후 중앙값 개선 없음](../tasks/T-014/RESULTS.md) | E028(토큰 384) 633/800 · 10시 30분 전후 후처리 완료 예상 · 이후 ④ 조합 학습 승인 검토 | 2026-12-23 07:54 |
+| [T-022](../tasks/T-022/TASK.md) | GARF 학습용 Docker 컨테이너 (45번) | P2 | 45 | [IN_PROGRESS](../tasks/T-022/STATUS.md) | T-022-E003 | [E002 통과 · 가중치·upstream 복사 해시 일치 · 점 데이터 생성 중](../tasks/T-022/RESULTS.md) | 접촉 라벨 → 동작 검사 → GPU당 동시 학습 1·2·3개 측정 → E006 val 재현 | 2026-12-23 08:32 |
 | [T-010](../tasks/T-010/TASK.md) | RPF TorchScript 이식 | P3 | 46 | [REVIEW](../tasks/T-010/STATUS.md) | — | [full 중앙값 4.1101 mm 확인](../tasks/T-010/RESULTS.md) | cut 저하와 원본 대조 검토 | 2026-12-18 09:46 |
 | [T-011](../tasks/T-011/TASK.md) | 공용 VoxelMIP 컨테이너 | P3 | 45 | [UNKNOWN](../tasks/T-011/STATUS.md) | — | [T-012 학습 관측 · 격리 검증 미확인](../tasks/T-011/RESULTS.md) | 격리 검증 근거 확인 | 2026-12-18 09:49 |
 
@@ -62,13 +64,13 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 
 | 장비 | GPU 또는 문서 기본값 | 연결 | GPU 사용률 · 메모리 | 실제 학습 · 가용성 | 이력·계획 |
 |---|---|---|---|---|---|
-| Host | RTX 3060 Ti | 로컬 | 3% · 1,936/8,192 MiB | 12/22 08:49 · 연산 부하 없음 · 배정 여유 UNKNOWN | T-018·020·021 검토 |
-| 46 | RTX 4090 | SSH 성공 | 0% · 15/24,564 MiB | 12/22 08:49 · 연산 PID 없음 · E010 12/21 16:27 종료 | T-015 검토 |
-| 47 | RTX 3090 | SSH 성공 | 100% · 23,602/24,576 MiB | 12/22 08:49 · PID 44022 · E027 08:14 시작 | T-014 E027 → E028 |
+| Host | RTX 3060 Ti | 로컬 | 1% · 3,370/8,192 MiB | 12/23 07:53 · 연산 부하 낮음 · 배정 여유 UNKNOWN | T-018·020·021 검토 |
+| 46 | RTX 4090 | SSH 성공 | 0% · 15/24,564 MiB | 12/23 08:23 · 학습 없음 | T-023 배정 · 실행 승인 대기 |
+| 47 | RTX 3090 | SSH 성공 | 68% · 16,508/24,576 MiB | 12/23 07:53 · PID 49727 · E028 633/800 epoch | T-014 E028 |
 | 75 | RTX 3050 | SSH 성공 | UNKNOWN | 12/23 07:53 · refine 프로세스 없음 | T-017 기록 보존 전용 |
 | 160 | TITAN RTX | SSH 성공 | 0% · 16/24,576 MiB | 12/23 08:25 · refine 프로세스 없음 | T-017 종료 · 08:34 기한 감시 종료 확인 |
-| 45 · GPU 0 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | 12/22 08:49 · 작업 없음 | T-016 완료 |
-| 45 · GPU 1 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | 12/22 08:49 · 작업 없음 | T-016 완료 |
+| 45 · GPU 0 | RTX A6000 | SSH 성공(8791) | 0% · 1/49,140 MiB | 12/23 08:23 · 학습 없음 | T-022 자료 준비 → T-023 |
+| 45 · GPU 1 | RTX A6000 | SSH 성공(8791) | 0% · 1/49,140 MiB | 12/23 08:23 · 학습 없음 | T-022 자료 준비 → T-023 |
 
 Host 수치는 12월 18일 09:28 관측이다. GPU 사용률은 순간값이며 연산 PID 부재만으로 신규 배정 가능 여부를 확정하지 않는다.
 
@@ -100,12 +102,11 @@ T-007에서 후처리 적용 시 5 mm 초과는 18 → 19건이다. E011 시간�
 
 ## Review Required
 
-사용자 검토 3/3 · 총괄 검토 대기 T-001, T-002, T-003, T-004, T-010, T-012, T-013, T-018
+사용자 검토 2/3 · 총괄 검토 대기 T-001, T-002, T-003, T-004, T-010, T-012, T-013, T-018
 
 | 대상 | 판단 이유 | 선택지와 비용 | 추천과 근거 |
 |---|---|---|---|
-| T-021 | v1.2.0 빌드 완료, 보정 후 cut 5 mm 초과 10 → 16건, gap군 13건 중 9건 악화 | 보정 기본 켜기는 중앙값 개선, 기본 끄기는 큰 악화 회피. 주색 #004FF0 미대조, 커밋·배포는 별도 승인 | 보정은 사용자 선택(기본 끄기 또는 경고 표시)으로 두고 코드·문서만 커밋 검토 |
-| T-015 | E009·E010 미채택, 합의 거리로 5 mm 초과 AUC 0.87 | 신뢰도 표시 제품 반영(학습 없음), lq 후처리 확인(CPU, val), 600 epoch 재학습(46번 약 1일) | 학습 없는 신뢰도 표시와 lq 확인을 먼저 진행 |
+| T-021 | v1.2.0 설치 파일까지 생성, 보정 후 cut 5 mm 초과 10 → 16건, gap군 13건 중 9건 악화 | 보정 기본 켜기는 중앙값 개선, 기본 끄기는 큰 악화 회피. 주색 #004FF0 미대조, 설치 시험·배포는 별도 승인 | 보정은 기본 끄기 또는 경고 표시. 설치 시험 후 배포 검토 |
 | T-007 | 후처리 후 중앙값 개선과 큰 오차 증가 | 적용 시 중앙값 감소, 보류 시 실패 검토 가능 | T-017 결과와 함께 val 악화 사례와 GT 의존성 확인 |
 
 ## Backlog

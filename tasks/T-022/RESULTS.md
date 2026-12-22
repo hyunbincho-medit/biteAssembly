@@ -45,3 +45,46 @@ verify.sh       VERIFY_EXIT=0. 호스트 보안 15항목, 컨테이너 내부 18
 검증 등급       Preliminary (160번 사전 시험 범위에서 Verified, 45번 E002 전) · 검토자: 담당, 총괄 검토 대기
 후속 제안       E002: 45번에서 README 절차로 빌드·run·verify (사용자 수행). flash_attn 항목이 A6000 2장에서 OK여야 한다
 ```
+
+## T-022-E002
+
+```text
+Experiment ID   T-022-E002 · 45번 빌드·실행·verify.sh (사용자 직접 수행)
+가설            E001과 같은 파일로 45번에서 빌드가 재현되고, verify.sh가 A6000 2장에서 flash_attn까지 모두 통과한다
+대조군          T-022-E001 (160번 사전 시험)
+Git SHA         Host 14538c0의 docker/garf/를 scp로 ~/garf-docker에 복사
+Dataset         원본 data 읽기 전용 연결만, 학습·평가 없음 · test 사용 0회
+PC / GPU / 환경 45번 호스트 RTX A6000×2 (호스트 GPU 2·3), 드라이버 595.91, Docker 24
+시작 KST        빌드 2026-12-22 15:09:43 (tmux garfbuild, ~/garf-docker/build.log)
+빌드 전 디스크  / 878G 중 769G 사용, 65G 남음 (93%)
+빌드            성공. garf-agent:1 ID 941a27a00040, 크기 9.95 GB (목표 15 GB 이하), pip 레이어 9.19 GB
+                build.log: "No broken requirements found", "import OK | torch 2.8.0+cu128 | flash_attn 2.8.3 | pytorch3d 0.7.8"
+                build.log의 "ERROR: failed to solve: Canceled: context canceled"는 15:11:08 중복 실행(사용자 Ctrl+C 중단)의 출력. 근거: 로그 앞부분 위치, 이미지 전 단계 완료, verify 통과
+                tmux EXIT 값·종료 시각은 UNKNOWN(미수집). 빌드 후 디스크 / 78 GB 남음(91%), 빌드 전 65 GB보다 많음(다른 사용자 사용 변동, 원인 미확인)
+실행            run.sh 기본값 (garf-agent, garf-net, 10.100.1.45:8791, GPU 2·3, CPU 32, 256 GiB). 홈 볼륨 /var/lib/docker/volumes/garf-agent-home
+verify.sh       모든 점검 통과 (사용자 보고 출력, 첫 줄 Privileged 항목은 붙여넣기에서 잘림 → 마지막 줄 "모든 점검 통과"로 FAIL 없음 확인)
+                호스트 보안 14항목 이상 OK, 원본 data 2개(eda_out, Scan for Labs Scan data) 읽기 전용, 키 읽기 전용, 작업 공간 rw
+                컨테이너 내부 18항목 OK, 할당 GPU만(2,3), 인터넷 SKIP(기본값)
+                버전: torch 2.8.0+cu128, cuda 12.8, flash_attn 2.8.3, pytorch3d 0.7.8, spconv 2.3.8, torch_scatter 2.1.2, torch_cluster 1.6.3, lightning 2.6.0
+                GPU 매핑 확인(08:02): DeviceRequests DeviceIDs ["2","3"], 컨테이너 GPU 0=Bus 41:00.0, 1=Bus 61:00.0 = 호스트 nvidia-smi 2·3번
+                GPU 0·1 RTX A6000 (cc 8.6) 각각: matmul, pytorch3d knn, torch_scatter, torch_cluster knn, spconv SubMConv3d, flash_attn(SDPA 비교) OK
+결과            45번 빌드(9.95 GB)·실행·보안 점검 통과. E001에서 보류한 flash-attn GPU 판정이 A6000 2장에서 통과
+기준 대비 변화  E001(160번)과 같은 항목 모두 통과 + flash_attn 판정 추가
+실패·한계       verify의 GPU 검사는 소규모 연산 확인이다. GARF 모델 수준 검사(check_bite.py, 2-GPU 학습)는 E004. 사용자 조작 실수로 빌드 중복 실행 1건(결과 영향 없음)
+검증 등급       Verified (45번 빌드·컨테이너 보안·의존성·GPU 할당 범위) · 검토자: 담당, 총괄 검토 대기
+후속 제안       E002 종료. E003은 컨테이너 인터넷 사용·작업 공간 코드 갱신·46번 체크포인트 복사 승인 필요
+```
+
+## T-022-E003
+
+```text
+Experiment ID   T-022-E003 · 45번 학습 자료 준비
+가설            45번 원본에서 재생성한 점 데이터·접촉 라벨이 46번 자료와 일치한다
+대조군          46번 data/points/v1, data/garf/contact_v1
+승인            사용자 2026-12-23 08:28 (T-023 1단계). 인터넷을 쓰지 않고 46번 자료를 Host를 거쳐 전달
+코드            45번 작업 공간 HEAD d886232 (08:26에 이미 갱신돼 있었음)
+Dataset         45번 원본 스캔(읽기 전용), split_v1. test는 점 추출만, 평가 사용 0회
+시작 KST        2026-12-23 08:31
+결과            실행 중
+검증 등급       Unverified
+```
