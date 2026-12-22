@@ -286,3 +286,26 @@ PC / GPU / 환경 / 시작·종료 KST / checkpoint 경로·해시
   - ②' 2.14.0 + 기존 `.pt`: 5.21 s, 반올림 수준 차이.
   - ③' 2.14.0 + attention fp16 `.pt`: 4.43 s, 최대 0.005°.
   - ②·③(2.15.0)과 차이가 없으므로 배포 상한 안에서는 2.14.0이 적합하다.
+
+### 배포 환경(Xcode 16.2) 적합성 조사 (2026-12-22 14:20~15:10 KST · 정적 분석 + 예제 빌드, 앱 전체 빌드는 하지 않음)
+
+- **배경**: 사용자 요청으로 배포 프로젝트(로컬 `application` 저장소, 읽기만 함)를 참고해 Xcode 16.2에서 LibTorch 2.14.0을 배포할 수 있는지 조사했다.
+- **배포 프로젝트 설정(확인 값)**:
+  - 빌드 도구(marc, CMake)가 Xcode 프로젝트를 만든다. C++ 표준은 `CMAKE_CXX_STANDARD 20`, 최소 macOS는 `deploy-target 13.4`다.
+  - LibTorch는 Medit 패키지(`pytorch-darwin-<버전>`)로 받는다. 같은 패키지에 `libtorchvision.dylib`가 들어 있고 `SNX3_TORCH_VISION`으로 `torchvision/csrc/vision.h`를 include한다(연산자 등록용).
+  - 로컬 `application`은 1.0.0.1(torch 2.0.0, SDK 12.3, minos 12.3)이다. kernel `develop`은 2026-12-16 커밋(MAI-445)에서 1.0.0.5(LibTorch 2.9.0)로 올렸다. 로컬에 있는 1.0.0.3(torch 2.8.0)은 SDK 15.2, minos 15.0으로 빌드돼 있다. Medit이 Xcode 16.2로 소스 빌드한 것으로 보인다.
+- **Xcode 16.2 + 공식 LibTorch 2.14.0 바이너리**:
+  - 예제 `garf_infer_mac`를 배포와 같은 조건으로 빌드했다. 조건은 CMake Xcode 생성기, C++20, 배포 프로젝트의 경고 옵션, 최소 macOS 13.4다. 결과는 BUILD SUCCEEDED이고 경고는 없다(실행 파일 minos 13.4, SDK 15.2).
+  - MPS K=2 출력은 앞 절의 2.14.0 결과와 max|ΔT| 0이다(기존 `.pt`는 기대 출력 대비 8.3e-6°).
+  - 배포 프로젝트 `pytorch` 타깃의 C++ 소스 25개를 실제 include 경로와 정의로 문법 검사했다(`-fsyntax-only`). 1.0.0.1과 1.0.0.3 헤더는 25/25 통과했다. 2.14.0 헤더는 24/25였고, 실패 1건은 공식 패키지에 없는 `torchvision` 헤더다. torchvision을 빼면 25/25다. API 비호환은 발견되지 않았다.
+- **2.14.0을 Xcode 16.2로 소스 빌드할 수 있는지(정적 분석)**: 공개 소스 v2.9.0·v2.14.0·v2.15.0의 CMake와 MPS 코드를 비교했다.
+  - Xcode 16.2(SDK 15.2)는 Metal 3.1을 컴파일하지만 Metal 4.0은 지원하지 않는다. 2.14.0은 Metal 4.0 지원 여부를 먼저 확인하고, 지원하지 않으면 Metal 4.0 셰이더(macOS 26.2 이상용) 빌드를 건너뛴다. 이때 Metal 3.1 셰이더만 만든다.
+  - SDK 15.2에 없는 macOS 26 API는 `MPSGraphSequoiaOps.h`에서 직접 선언한다. `MetalPerformancePrimitives`는 셰이더에서 `__has_include`로만 쓰고, Objective-C++ 코드는 실행 시점에 OS 버전을 확인한다. AppleClang 버전 하한은 없다(Clang 16 하한은 non-Apple Clang에만 적용).
+  - 공식 문서(RELEASE.md)의 MPS 지원 범위는 2.14.0이 macOS 14 이상, 2.15.0이 macOS 15 이상이다.
+  - 따라서 소스 빌드에 막히는 요소는 보이지 않는다. 실제 소스 빌드는 하지 않았다(UNKNOWN).
+- **배포 시 필요 사항**:
+  - ① torchvision: torch 2.14.0과 짝인 torchvision 0.29.x(PyPI 메타데이터 `torch==2.14.0`, `>=2.14.0`) C++ 라이브러리를 함께 빌드해야 한다.
+  - ② 최소 macOS: 공식 바이너리는 minos 14.0이고, Medit 소스 빌드 관례는 15.0이다. 앱 `deploy-target 13.4`보다 높으므로, macOS 13 사용자에게 AI 기능을 어떻게 처리할지 정해야 한다. 현재 1.0.0.3도 15.0이라 새 문제는 아니다.
+  - ③ 공식 바이너리를 쓰면 `libomp.dylib`(@loader_path)도 앱 `Contents/Frameworks`에 넣고 서명해야 한다. 현재 패키지 규칙(`lib/*.dylib` 내보내기)이면 포함된다.
+  - ④ `.pt`는 torch 2.14.0 이하로 내보낸다.
+- **판정**: Xcode 16.2 + C++20 + 공식 LibTorch 2.14.0 바이너리 조합은 빌드, 실행, 출력이 모두 확인됐다. Medit 방식의 소스 빌드도 정적 분석상 가능하다. 남은 확인은 실제 소스 빌드(torchvision 0.29 포함)와 그 바이너리의 MPS 속도 재측정이다.

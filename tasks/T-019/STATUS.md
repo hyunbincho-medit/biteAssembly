@@ -43,3 +43,9 @@
   - 필요 승인: 커밋.
   - 총괄 확인 필요: 배포 LibTorch 2.14.0 전환과 Windows 재검증.
 - 2026-12-22 14:20 KST · CPU E007(val 428×full/cut) 완료(14:15). full 중앙값 1.359 mm, cut 1.232 mm로 MPS와 같고 >5 mm·뒤집힘·NaN도 같다. MPS↔CPU 사례별 회전 차이 중앙값 1.1e-5°, 최대 0.027°(cut), 0.5 mm 이상 변화 0건이다. 상세 [RESULTS](RESULTS.md#t-019-e007). 남은 일: 사용자 선택에 따른 2.14.0 `.pt` val 428 검증, E009 README. 필요 승인: 커밋, push.
+- 2026-12-22 15:10 KST · 배포 환경(Xcode 16.2) 적합성 조사(사용자 요청, `application` 저장소는 읽기만 함).
+  - 공식 LibTorch 2.14.0과 Xcode 16.2, C++20, 최소 macOS 13.4로 예제 빌드·MPS 실행·출력 동일을 확인했다.
+  - 배포 `pytorch` 타깃 소스 25개가 2.14.0 헤더로 통과했다(torchvision 헤더 제외).
+  - 소스 빌드는 정적 분석상 가능하다(Metal 4.0 자동 생략, macOS 26 API 자체 선언). 실제 빌드는 하지 않았다.
+  - 필요 사항: torchvision 0.29.x 동반 빌드, 최소 macOS 정책(minos 14.0/15.0과 앱 13.4), libomp 포함·서명.
+  - 커밋 `f2375ba` push는 이 Mac의 GitHub 계정에 쓰기 권한이 없어 403으로 실패했다(로컬 main이 2커밋 앞섬). 사용자 쪽 push가 필요하다.
