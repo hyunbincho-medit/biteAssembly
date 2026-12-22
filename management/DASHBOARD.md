@@ -4,7 +4,7 @@
 
 ## Executive Summary
 
-**업무 21건 · 실험·검토 기록 507건**　BLOCKED 1 · DONE 1 · IN_PROGRESS 2 · PAUSED 2 · REVIEW 11 · TODO 1 · UNKNOWN 3
+**업무 21건 · 실험·검토 기록 514건**　BLOCKED 1 · DONE 1 · IN_PROGRESS 2 · PAUSED 2 · REVIEW 11 · TODO 1 · UNKNOWN 3
 
 진행 확인 핵심 2건 · 보조 0건 · 동시 작업 수 제한 없음
 

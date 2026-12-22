@@ -523,6 +523,13 @@
 | [T-021-E009](../tasks/T-021/RESULTS.md#t-021-e009) | 상세 결과 기록 참조 | Unverified |
 
 | [T-021-E010](../tasks/T-021/RESULTS.md#t-021-e010) | 상세 결과 기록 참조 | Unverified |
+| [T-021-E011](../tasks/T-021/RESULTS.md#t-021-e011) | 상세 결과 기록 참조 | Unverified |
+| [T-021-E012](../tasks/T-021/RESULTS.md#t-021-e012) | 상세 결과 기록 참조 | Unverified |
+| [T-021-E013](../tasks/T-021/RESULTS.md#t-021-e013) | 상세 결과 기록 참조 | Unverified |
+| [T-021-E014](../tasks/T-021/RESULTS.md#t-021-e014) | 상세 결과 기록 참조 | Unverified |
+| [T-021-E015](../tasks/T-021/RESULTS.md#t-021-e015) | 상세 결과 기록 참조 | Unverified |
+| [T-021-E016](../tasks/T-021/RESULTS.md#t-021-e016) | 상세 결과 기록 참조 | Unverified |
+| [T-021-E017](../tasks/T-021/RESULTS.md#t-021-e017) | 상세 결과 기록 참조 | Unverified |
 
 ## Leaderboard
 
