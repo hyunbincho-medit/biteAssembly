@@ -4,3 +4,25 @@
 - 담당 역할 GARF macOS Deployment Agent. Apple Silicon Mac 미배정, 작업자 미가동. 현재 실험 없음.
 - T-018 E004~E006 보고와 Host .pt 해시 확인. E007 최종 배포본은 재확인 예정이다.
 - 차단 사유는 Mac 장비와 작업 경로 미지정이다. 배정 및 사용 가능한 로컬 자료 확인 후 E001부터 진행한다. 원격 접근·전송 승인 없음.
+- 상태 `BLOCKED` · 2026-12-21 14:08 KST · 담당 GARF macOS Deployment Agent · 착수 준비(가중치 확보)
+- 사용자 지시(대화): 46·47·160번에 접속해 GARF 최신 모델을 받아도 된다. MPS·CPU에서 모두 동작하게 하고, 실행 전에 계획을 먼저 보고할 것. 계획을 보고했고, 사용자 요청에 따라 46번에서 모델만 받았다. 작업 장비는 이 Mac(Apple M2 Pro, 32 GB, macOS 15.2, Xcode 16.2, CMake 3.31.6, conda `sap_py39` torch 2.8.0 arm64, MPS 사용 가능)이다. 저장소 경로는 `/Users/medit_ai/repo/biteAssembly`, HEAD는 `891491f`다.
+- 46번(`10.100.16.46:/data1/hbcho/biteAssembly/GARF/runs/saved_model/t015_e006/`)에서 `best_raw.ckpt`와 `best_raw.json`만 읽어 `GARF/runs/saved_model/t015_e006/`로 복사했다(Git 제외). SHA-256 `3c067f6e…0066b`는 원격·로컬·T-018 기록이 모두 같다. epoch 259, val RMSE 중앙값 1.3617 mm다. 원격 프로세스와 파일은 바꾸지 않았다. 46번에는 이보다 새 모델 `t015_e008_*`(최신 `t015_e008_e004_s2`, 12-21 11:02)도 있으나 받지 않았다.
+- 오류 없음. 다음 단계: 사용자 승인 후 E001(환경·변환)부터 진행한다. 필요 승인: 계획 진행, val 점 자료 전송(E007), Host T-018 대조 자료 제공(E005). 총괄은 D-028의 원격 접근 범위를 갱신해야 한다.
+- 상태 `IN_PROGRESS` · 2026-12-21 14:11 KST · 담당 GARF macOS Deployment Agent · E001 착수
+- 사용자 승인(대화): "E001부터 진행하고 val 점 자료도 복사하세요". 장비는 이 Mac(M2 Pro)이고 HEAD는 `165c496`(pull 후 origin/main과 같음)이다. 46번 `data/points/v1`에서 split_v1 val 428세트만 읽어 로컬 `data/points/v1/`(Git 제외)로 복사한다. 원격 변경은 없다.
+- T-018 산출물(`garf_ts.pt` `39d289cf…`, `sample/`, `e006_val/*.csv`)은 Host에만 있고 Git에서 제외돼 이 Mac에는 없다. `.pt`는 같은 가중치로 Mac에서 다시 만들고, 가중치 해시·연산 목록·출력으로 동일성을 확인한다. Windows 사례별 대조는 Host 자료가 오기 전까지 UNKNOWN이다.
+- 현재 실험 E001. 오류 없음. 필요 승인: 커밋. 총괄은 D-028(원격·전송)을 갱신해야 한다.
+- 상태 `IN_PROGRESS` · 2026-12-21 14:31 KST · E001~E004 완료, E005·E007 실행 중, E006 진행
+- E001~E004 결과는 [RESULTS](RESULTS.md) 참조. 요약: 가중치·val 자료 해시 일치. macOS `garf_ts_mac.pt`(`7e35902d…`) CPU는 T-018 코드와 비트 단위로 같고, 순수 MPS는 CPU 대비 9.5e-6°·2.6e-6 mm다. MPS int64 `scatter_` 32비트 잘림을 발견했고 이 모델에는 영향이 없다.
+- 실행 중: E005(val 16×2, 기록 포함) → E007(val 428×2), MPS와 CPU 각각 백그라운드(14:26 시작). 동시에 실행하므로 이 시간 값은 속도 근거로 쓰지 않는다.
+- E006: macOS C++ 예제(`GARF/torchscript/macos/cpp/`)를 LibTorch 2.8.0(torch wheel)로 Release arm64 빌드했다. MPS 결과는 Python MPS 기대 출력과 max|ΔT| 0이다. FALLBACK=1이면 실행을 거부하고 지원하지 않는 장치는 실패한다. T-018 `.pt`는 MPS에서 float64 오류가 난다.
+- **배포 버전 변경(사용자 알림, 대화)**: 배포 C++의 LibTorch 버전은 2.9.0이다. TASK의 2.8.0 기준과 다르다. 2.8.0 결과는 이식 정확성 기준으로 유지한다. 공식 `libtorch-macos-arm64-2.9.0.zip`(공개 패키지 다운로드만 하고 외부 전송 없음)으로 C++을 다시 빌드하고 2.8.0 출력과 대조한다. 필요하면 torch 2.9.0으로 다시 내보낸 `.pt`와 비교한다. T-018 Windows 검증도 2.8.0 기준이므로 총괄 확인이 필요하다.
+- 상태 `IN_PROGRESS` · 2026-12-21 14:45 KST · E005·E006 완료, E007 실행 중
+- E005: val 16×2 MPS vs CPU 회전 중앙값 1.2e-5°(최대 0.027°), 이동 최대 0.012 mm, 새 뒤집힘·>5 mm·NaN 0. 큰 특징 차이 5건은 voxel 경계 점 1개의 칸 변화로 확인했다. 합성 입력(`b5c98a4`, sha256_all 일치) 기준 Mac CPU·MPS vs T-018 WSL CPU는 7.9e-5°·4.6e-5°다.
+- E006: C++ LibTorch 2.8.0·2.9.0 × CPU·MPS 모두 Mac Python과 max|ΔT| 0이다. 2.8.0으로 저장한 `.pt`를 2.9.0에서 그대로 사용할 수 있다. 공식 LibTorch 2.9.0 macOS 패키지는 Homebrew libomp 절대 경로를 참조해 그대로는 실행에 실패한다. rpath로 고친 복사본(`~/libtorch_dl/2.9.0-rpath`, 원본 보존)으로 해결했다. 배포 담당 확인이 필요하다.
+- 다음: E007(val 428×2, MPS·CPU) 완료 후 비교 → E008(단독 조건, 2.9.0 C++ 100회) → E009 README. 필요 승인: 커밋. 총괄은 D-028(원격·전송)과 배포 LibTorch 2.9.0 기준을 갱신해야 한다.
+- 2026-12-21 15:18 KST · E008 예약(사용자 지시: "MPS 평가 끝나면 CPU 평가 멈추고 E008 먼저 측정"). MPS E007(PID 22223)이 끝나면 CPU E007(PID 27607)을 SIGSTOP으로 일시정지한다(종료가 아니므로 진행분 보존). 그 뒤 `bench_mac.sh`(LibTorch 2.9.0 rpath 수정본 C++)로 MPS·CPU K=1 각 101회, K=2 각 11회, 2.8.0 MPS K=1 21회, Python 단계별 각 11회를 잰다. 끝나면 SIGCONT로 CPU 평가를 재개한다(실패해도 재개하도록 trap 설정). 결과 `GARF/runs/torchscript/macos/t015_e006/e008/`.
+- 상태 `IN_PROGRESS` · 2026-12-22 08:13 KST · MPS E007 완료, E008 실행 중, CPU E007 일시정지
+- MPS E007(val 428×2) 종료 2026-12-22 08:12:27. full 중앙값 1.359 mm(>5 mm 19, 뒤집힘 0, NaN 0), cut 1.232 mm(>5 mm 10, 뒤집힘 0, NaN 0). 세트당 계산 9.9/11.1 s다. 실제 소요(17.8시간)가 긴 것은 Mac이 밤새 시스템 잠자기와 DarkWake를 반복했기 때문이다(pmset 로그, "Dark Wake Thermal Emergency" 포함). 결과 값에는 영향이 없다고 본다(세트별 독립 계산, NaN 0).
+- E008 대기 작업이 08:12:41에 CPU E007(PID 27607, full 약 325/428)을 SIGSTOP으로 멈추고 08:12:46에 측정을 시작했다(전원 AC). 측정과 CPU 평가 중 잠자기를 막으려고 `caffeinate -i -s -w <PID>`를 각각 걸었다(프로세스 종료 시 자동 해제, 시스템 설정 변경 없음). 08:12 이전 측정값은 없으므로 E008 시간은 잠자기 영향을 받지 않는다.
+- 남은 위험: 덮개를 닫은 상태 등에서 발열로 잠자기가 강제될 수 있다(Thermal Emergency). 측정 중에는 덮개를 열고 전원을 연결해 두는 것이 좋다.
