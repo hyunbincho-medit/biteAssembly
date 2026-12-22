@@ -1,0 +1,7 @@
+# 빌드에 필요한 것은 Dockerfile, requirements.txt, sshd_config, entrypoint.sh, profile.sh뿐이다.
+# 특히 keys/(Agent 공개키)와 로그가 이미지 빌드 컨텍스트에 들어가지 않게 한다.
+*
+!requirements.txt
+!sshd_config
+!entrypoint.sh
+!profile.sh

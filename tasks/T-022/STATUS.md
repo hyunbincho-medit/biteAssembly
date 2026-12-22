@@ -4,3 +4,18 @@
 - 담당 역할 GARF Container Agent. 작업자 미배정, 실행 중인 실험 없음.
 - [D-035](../../management/DECISIONS.md)에 따라 등록과 Host 작성만 승인되었다. 다음은 승인이 필요하다: 45번 빌드·실행(사용자 수행), 컨테이너 인터넷 사용, 46번에서 체크포인트 복사, 총괄 조회 범위 확대, 본 학습, 커밋.
 - 45번 관측(14:27): A6000 2장 유휴, 드라이버 595.91, 디스크 91% 사용(78 GB 남음), 작업 공간 HEAD `d1aa08e`, GARF 학습 자료 없음.
+- 상태 `IN_PROGRESS` · 담당 GARF Container Agent 2026-12-22 14:39 KST · Host · E001 착수
+  - 근거: 사용자 승인(14:38, A안). Host에서 `docker/garf/` 작성 → 160번 읽기 전용 점검(Docker·드라이버·디스크) → 조건 충족 시 160번 별도 폴더에서 빌드·시험, 종료 후 해당 이미지만 삭제. 커밋 없음.
+  - Host 빌드 불가: Docker 데몬 있음, 계정이 docker 그룹이 아님, 루트 디스크 17 GB 남음. 권한 변경하지 않음.
+  - 47번은 T-014 E027 GPU 사용 중이라 제외. 160번 TITAN RTX(Turing)는 flash-attn 2 미지원이라 flash-attn GPU 판정은 45번 A6000에서 한다.
+  - 기준 SHA: Host HEAD `b893e2b`(= `6b10f07` + T-022 등록 커밋). 작업 트리의 기존 미커밋 변경(T-017·T-019·GARF/torchscript)은 건드리지 않음.
+- 2026-12-22 14:43 KST · 담당 · `docker/garf/` 작성 완료(Dockerfile, requirements.txt, entrypoint.sh, sshd_config, profile.sh, run.sh, verify.sh, .dockerignore). 정적 검사: `bash -n` 통과, requirements는 pip_freeze와 일치(packaging·setuptools·wheel만 제외), wheel 주소·sha256은 설치 스크립트와 같음. shellcheck는 Host에 없어 미실행.
+  - 설계 변경 1건: GARF 코드가 `data/points/v1`, `data/garf/contact_v1`에 쓰므로 `data/` 전체를 읽기 전용으로 덮지 않고, 원본 `data/`의 최상위 항목을 하나씩 읽기 전용으로 연결한다. 산출물은 작업 공간 `data/`(Git 제외)에 생긴다. 원본 데이터 폴더에는 쓰지 않는다.
+  - 160번 읽기 전용 점검: Docker 29.10.2, hbcho가 docker 그룹, nvidia 런타임 있음, 드라이버 570.169, Docker 저장 위치 `/data1/docker`(1.5 TB 남음), GPU 유휴 → 빌드 시험 조건 충족.
+- 상태 `REVIEW` · 담당 2026-12-22 15:00 KST · 160번 사전 시험 완료 · E001 종료, 총괄 검토 대기
+  - 근거: 160번 빌드 EXIT=0(14:43~14:56:43, build.log). 레이어 합계 10.12 GB, docker images 표시 15.0 GB(containerd 저장소 압축본 포함). verify.sh 통과(VERIFY_EXIT=0), flash-attn은 TITAN RTX cc 7.5라 SKIP. agent pip ~/.local 설치, SSH 키 로그인, 포워딩 거부 확인. 상세 [RESULTS E001](RESULTS.md#t-022-e001).
+  - 정리: 160번 시험 컨테이너·이미지·네트워크·볼륨·이번 빌드 캐시 삭제, Docker는 시험 전 상태. 시험 폴더 `/data1/hbcho/garf-docker-build`(240 KB, build.log) 보존.
+  - 오류: 없음. 기록 정정 1건: 14:43 항목을 처음에 14:58로 잘못 적어 고침.
+  - 다음 단계: E002 45번 빌드·run·verify(사용자 수행, `docker/garf/README.md` 절차). flash_attn이 A6000 2장에서 OK인지 확인.
+  - 필요 승인: Git 커밋(`docker/garf/`, T-022 기록), E002 45번 빌드·실행, 작업 공간 코드 갱신 방법 결정, 컨테이너 인터넷 사용(E003), 46번 E006 체크포인트 복사, 총괄 조회 범위 8791 추가.
+- 2026-12-22 15:00 KST · 담당 · 사용자 커밋 승인. `docker/garf/`와 T-022 기록만 main에 커밋(push 없음). 상태 `REVIEW` 유지.
