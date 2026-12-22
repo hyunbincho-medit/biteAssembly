@@ -7,7 +7,8 @@ from pathlib import Path
 
 BASE=Path('refine/runs/T-017')
 ARMS={'E038':'mutual','E041':'keep','E045':'keep'}
-COMPARABLE={'E022','E033','E035','E036','E038','E041','E045','E067'}
+COMPARABLE={'E022','E033','E035','E036','E038','E041','E045','E067',
+            'E096','E097','E098','E099','E100','E101'}
 
 def read(p):
     return json.loads(p.read_text())
@@ -31,6 +32,26 @@ def metrics(s):
                         gain=a.get('loss_down')))
     return out
 
+
+def penetration(summary):
+    """Only fixed-size aggregates. Keep original and additional cohorts separate."""
+    columns=('n','median','p95','in_range','over','gap','deep','pen_frac',
+             'rmse_median','rmse_p95','over2','over5','flip','precision','recall')
+    def compact(row):
+        if row['n'] != 64:
+            raise ValueError('unexpected penetration cohort')
+        return {k: row[k] for k in columns if k in row}
+    out={}
+    for tag in ('screen','repeat','extra_screen','extra_repeat'):
+        if tag not in summary:
+            continue
+        data=summary[tag]['all']
+        result={'gt':compact(data['gt'])}
+        for level in ('L0','L4','L6'):
+            result[level]={k:compact(data[level][k]) for k in ('base','prior','trial') if k in data[level]}
+        out[tag]=result
+    return out
+
 def snapshot():
     result=dict(time=int(time.time()),results=[],issues=[],stop=(BASE/'STOP').exists())
     for path in sorted(BASE.glob('E[0-9][0-9][0-9]/*/exit')):
@@ -49,6 +70,11 @@ def snapshot():
                 meta=hashlib.sha256((d/'manifest.json').read_bytes()).hexdigest()
                 done,summary=load(d,meta)
                 info.update(state={True:'통과',False:'미통과'}.get(done.get('passed'),'완료'),n=done['n'])
+                if key in ('E102/points1','E103/mesh1','E104/retain1'):
+                    info['penetration']=penetration(summary)
+                    if 64*len(info['penetration'])!=done['n']:
+                        raise ValueError('penetration count')
+                    info['state']={'E102':'측정 완료','E103':'접촉 기준 미달','E104':'깊이 개선 기준 미달'}[exp]
                 if exp in COMPARABLE:
                     stages={}
                     for tag in ('screen','repeat'):

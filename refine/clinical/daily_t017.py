@@ -23,6 +23,47 @@ def collect():
     data['queues']=status['queues']
     return data
 
+def penetration_section(results):
+    names={'screen':'설계 표본 A','repeat':'설계 표본 B',
+           'extra_screen':'추가 표본 A','extra_repeat':'추가 표본 B'}
+    cohorts={}
+    for run in results:
+        for tag,s in run.get('penetration',{}).items():
+            group=cohorts.setdefault(tag,{'GT':s['gt']})
+            for level in ('L0','L4','L6'):
+                for arm,z in s[level].items():
+                    key={'base':'T-007','prior':'E098','trial':run['name'].split('/')[0]}[arm]
+                    group[level,key]=z
+    if not cohorts:
+        return ''
+    parts=['<section><h2>관통 깊이와 접촉 보존</h2><p>각 표본은 학습용 스캔 64쌍입니다. '
+           '최대 관통 깊이의 목표 범위는 0.05~0.20 mm입니다. 관통점 비율은 전체 상악 점 중 하악 2 mm 이내에서 0.5 mm보다 깊이 파고든 점의 비율입니다. '
+           '점 기반 근사치이며, 수치가 작아도 접촉이 사라지거나 자세가 틀릴 수 있습니다.</p>']
+    for tag,group in cohorts.items():
+        gt=group['GT']
+        parts.append(f'<h3>{names[tag]}</h3><p>기록 교합의 최대 관통 중앙값은 {gt["median"]:.3f} mm이며 '
+                     f'범위 안 {gt["in_range"]}건, 초과 {gt["over"]}건, 틈 {gt["gap"]}건입니다.</p>')
+        rows=[]
+        for k in ('L0','L4','L6'):
+            for label in ('T-007','E098','E103','E104'):
+                z=group.get((k,label))
+                if z is None:
+                    continue
+                rows.append([k,label,f"{z['median']:.3f}",z['in_range'],z['over'],
+                             f"{z['pen_frac']:.4%}",f"{z['rmse_median']:.3f}",f"{z['rmse_p95']:.3f}",
+                             z['over2'],z['over5'],f"{z['recall']:.1%}" if z['recall'] is not None else '—'])
+        parts.append(table(['교란','후처리','최대 깊이 중앙값','범위 안','초과','관통점 비율',
+                           'RMSE 중앙값','P95','>2 mm','>5 mm','접촉 재현율'],rows))
+    parts.append('<p class="sub">L0은 교란 없음, L4는 1 mm·1°, L6는 5 mm·5°입니다. '
+                 '깊이와 오차는 mm 단위입니다.</p>')
+    if ('L6','E103') in cohorts.get('repeat',{}):
+        parts.append('<p>E103은 접촉 소실이 늘어 기각했습니다.</p>')
+    if 'extra_repeat' in cohorts and ('L6','E104') in cohorts['extra_repeat']:
+        parts.append('<p>E104는 기존 접촉점을 보존했지만 최대 깊이 0.20 mm 초과 건수가 줄지 않아 채택을 보류했습니다.</p>')
+    parts.append('</section>')
+    return ''.join(parts)
+
+
 def build(data,now,online):
     date=now.strftime('%Y-%m-%d')
     header=Path(__file__).with_name('morning_template.html').read_text().split('<header>')[0]
@@ -53,6 +94,7 @@ def build(data,now,online):
         if data['issues']:
             parts.append('<aside>완료 기록 또는 형식을 확인할 수 없어 비교에서 제외한 항목　'+escape(', '.join(data['issues']))+'</aside>')
         parts.append('</section>')
+        parts.append(penetration_section(data['results']))
         for tag,name in [('repeat','반복 검증'),('screen','1차 탐색')]:
             rows=[(r['name'],r['stages'][tag]) for r in data['results'] if tag in r.get('stages',{})]
             if not rows:

@@ -1,12 +1,12 @@
 # biteAssembly 연구 대시보드
 
-업무 최근 갱신 2026-12-22 14:29 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
+업무 최근 갱신 2026-12-23 08:36 KST · [등록부](TASKS.md) · [계획](ROADMAP.md) · [장비](MACHINES.md) · [실험](EXPERIMENTS.md) · [결정](DECISIONS.md)
 
 ## Executive Summary
 
-**업무 22건 · 실험·검토 기록 521건**　BLOCKED 1 · DONE 1 · IN_PROGRESS 2 · PAUSED 2 · REVIEW 11 · TODO 2 · UNKNOWN 3
+**업무 22건 · 실험·검토 기록 521건**　BLOCKED 1 · DONE 2 · IN_PROGRESS 1 · PAUSED 2 · REVIEW 11 · TODO 2 · UNKNOWN 3
 
-진행 확인 핵심 2건 · 보조 0건 · 동시 작업 수 제한 없음
+진행 확인 핵심 1건 · 보조 0건 · 동시 작업 수 제한 없음
 
 **12월 22일 08:56 KST 75번 복구**　75번 SSH가 다시 응답했다. 08:54:52에 T-017 `refine.clinical` 프로세스(PID 1142·1145)가 새로 시작됐고 GPU는 0%다. 12/21 18:22에 관측한 E026·E029·E033의 PID는 보이지 않는다. 장비 재시작 여부와 새 프로세스의 실험 ID는 [T-017](../tasks/T-017/STATUS.md) 담당 검산으로 확인한다. Host 합성 검산 E086~E094에서도 채택 후보는 없다.
 
@@ -43,7 +43,6 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 | [T-008](../tasks/T-008/TASK.md) | GT 품질과 블라인드 검토 | P1 | 46·Host | [UNKNOWN](../tasks/T-008/STATUS.md) | — | [46번 판정지도 양쪽 62행 공란](../tasks/T-008/RESULTS.md) | 별도 판정 완료본 확인 | 2026-12-18 09:46 |
 | [T-012](../tasks/T-012/TASK.md) | VoxelMIP 고해상도 및 Adaptive Voxel Spacing 연구 | P1 | 45 | [REVIEW](../tasks/T-012/STATUS.md) | — | [C4 96³·160³ 완료 · 평균 21.70 / 21.21 mm](../tasks/T-012/RESULTS.md) | 중앙값 악화와 회전 실패 감소 검토 | 2026-12-18 13:42 |
 | [T-013](../tasks/T-013/TASK.md) | Eda 교합 정렬 모델 학습 및 성능 비교 | P1 | 160 | [REVIEW](../tasks/T-013/STATUS.md) | — | [test full 후처리 1.077 mm · 5 mm 초과 22건](../tasks/T-013/RESULTS.md) | 목표 틈 0.2 mm를 다른 자세 seed로 검증 | 2026-12-21 07:00 |
-| [T-017](../tasks/T-017/TASK.md) | Clinical Occlusion Refinement · 정밀 교합 후처리 | P1 | 75 | [IN_PROGRESS](../tasks/T-017/STATUS.md) | UNKNOWN | [Host 합성 검산 E086~E094 · 채택 후보 없음 · 7시 보고서 작성](../tasks/T-017/RESULTS.md) | 75번 08:55 복구 · 새 프로세스의 실험 ID와 12/21 실행분(E026·029·033) 종료 여부를 담당 검산 | 2026-12-22 08:56 |
 | [T-018](../tasks/T-018/TASK.md) | GARF TorchScript 변환 및 C++ LibTorch 2.8.0 이식 | P1 | Host | [REVIEW](../tasks/T-018/STATUS.md) | — | [E007 완료 보고 · val full 1.346 / cut 1.233 mm](../tasks/T-018/RESULTS.md) | 최종 산출물 및 C++ 단일 샘플 검증 범위 검토 | 2026-12-21 13:54 |
 | [T-019](../tasks/T-019/TASK.md) | GARF TorchScript macOS 이식 및 MPS·CPU 검증 | P1 | Mac 미배정 | [BLOCKED](../tasks/T-019/STATUS.md) | — | [T-018 기준 모델 해시 확인](../tasks/T-019/RESULTS.md) | Mac 장비·경로 지정 후 E001 환경 확인 | 2026-12-21 13:48 |
 | [T-020](../tasks/T-020/TASK.md) | 교합 GT 품질 검증 및 정제 학습 분할 | P1 | Host | [TODO](../tasks/T-020/STATUS.md) | — | [train 3315건 검증 · val/test 428건씩 유지](../tasks/T-020/RESULTS.md) | 원본 면 거리 및 T-017 품질군 교차 분석 | 2026-12-21 12:32 |
@@ -63,11 +62,11 @@ PC는 관측 또는 문서상 대상이다. —는 조회 범위에서 활성 �
 
 | 장비 | GPU 또는 문서 기본값 | 연결 | GPU 사용률 · 메모리 | 실제 학습 · 가용성 | 이력·계획 |
 |---|---|---|---|---|---|
-| Host | RTX 3060 Ti | 로컬 | 3% · 1,936/8,192 MiB | 12/22 08:49 · 연산 부하 없음 · 배정 여유 UNKNOWN | T-018·020·021 검토, T-017 합성 검산 |
+| Host | RTX 3060 Ti | 로컬 | 3% · 1,936/8,192 MiB | 12/22 08:49 · 연산 부하 없음 · 배정 여유 UNKNOWN | T-018·020·021 검토 |
 | 46 | RTX 4090 | SSH 성공 | 0% · 15/24,564 MiB | 12/22 08:49 · 연산 PID 없음 · E010 12/21 16:27 종료 | T-015 검토 |
 | 47 | RTX 3090 | SSH 성공 | 100% · 23,602/24,576 MiB | 12/22 08:49 · PID 44022 · E027 08:14 시작 | T-014 E027 → E028 |
-| 75 | RTX 3050 | SSH 성공 | 0% · 1,537/8,192 MiB | 12/22 08:55 · T-017 프로세스 PID 1142·1145(08:54 시작) · 연산 PID 없음 | T-017 실험 ID 확인 중 |
-| 160 | TITAN RTX | SSH 성공 | 0% · 16/24,576 MiB | 12/22 08:49 · 연산 PID 없음 | T-013 검토 |
+| 75 | RTX 3050 | SSH 성공 | UNKNOWN | 12/23 07:53 · refine 프로세스 없음 | T-017 기록 보존 전용 |
+| 160 | TITAN RTX | SSH 성공 | 0% · 16/24,576 MiB | 12/23 08:25 · refine 프로세스 없음 | T-017 종료 · 08:34 기한 감시 종료 확인 |
 | 45 · GPU 0 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | 12/22 08:49 · 작업 없음 | T-016 완료 |
 | 45 · GPU 1 | RTX A6000 | SSH 성공 | 0% · 1/49,140 MiB | 12/22 08:49 · 작업 없음 | T-016 완료 |
 
